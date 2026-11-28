@@ -93,6 +93,21 @@ window.iniciarPainel = function (D) {
     });
     return { itens: itens.filter(function (x) { return casa(x, ""); }), html: html };
   }
+  // Veículos ativos para os filtros escolhidos (28/11/2026): frotas da lista de ativas (frotas_ativas.json, sem as inativas)
+  // cujo cadastro em alguma base bate com o processo e a hierarquia escolhidos.
+  function ativosFiltro() {
+    var at = D.ativas || [], rs = {};
+    var add = function (f, r) { if (r) (rs[f] || (rs[f] = [])).push(r); };
+    var C = (D.comportamento || {}).frotas || {}, P = (D.permanencia || {}).veiculos || {}, K = (D.conectividade || {}).frotas || {};
+    Object.keys(C).forEach(function (f) { add(f, C[f]); }); Object.keys(P).forEach(function (f) { add(f, P[f]); });
+    ((D.motorOcioso || {}).veiculos || []).forEach(function (v) { add(v.id, v); }); Object.keys(K).forEach(function (f) { add(f, K[f]); });
+    return at.filter(function (f) { return (rs[f] || []).some(function (r) { return noProc(r.processo) && hierOk(r); }); }).length;
+  }
+  function ativosHtml() {
+    if (!D.ativas) return "";
+    var n = ativosFiltro();
+    return '<span class="ativos-n" title="Frotas ativas (tabela de frotas ativas, sem as inativas) para o processo e a hierarquia escolhidos"><b>' + num(n, 0) + "</b> " + plural(n, "veículo ativo", "veículos ativos") + "</span>";
+  }
   // Tira da hierarquia escolhida o que não existe nesta base (filtro compartilhado entre abas) e devolve o teste por registro.
   function hierBase(regs) {
     var h = fil_.h; if (!h) return function () { return true; };
@@ -338,6 +353,7 @@ window.iniciarPainel = function (D) {
         return '<button type="button" data-cfrota="' + o[0] + '" aria-pressed="' + (fc.frota === o[0]) + '">' + o[1] + "</button>";
       }).join("") + "</div></div>" +
       (fc.frota || fil_.processo || hierAtiva() || fil_.tipos || stC.p !== stC.padrao || !todosTurnos() || fil_.horas ? '<button type="button" class="limpar" data-limpar="1">Limpar filtros</button>' : "") +
+      ativosHtml() +
       '<button type="button" class="bl-copiar" data-foto-aba="comportamento" title="Copia a imagem dos cards, de Ocorrências por turno e de Horas de pico (com os filtros atuais) para colar com Ctrl+V">📋 Copiar imagem</button>' +
       '<p class="ctx">' + num(nVeic, 0) + " " + plural(nVeic, "veículo", "veículos") + " com ocorrência, " + rot(a0) + " a " + rot(a1) + (temBase ? " (comparado com " + rot(b0) + " a " + rot(a0 - 1) + ")" : "") + (turnoTexto() ? ", só " + turnoTexto() + " (clique nos turnos ou nas horas para mudar; o mapa mostra todos)" : "") + (fil_.tipos ? ". Tipos: " + CATS.filter(function (c) { return c.on; }).map(function (c) { return c.nome.toLowerCase(); }).join(", ") + " (clique nos cards para mudar)" : "") + "</p></div>";
 
@@ -561,6 +577,7 @@ window.iniciarPainel = function (D) {
       hO.html +
       (diasOp.length ? perControle("motor-ocioso", stO, diasOp, fO) : "") +
       (fil_.processo || hierAtiva() || stO.p !== stO.padrao ? '<button type="button" class="limpar" data-limpar="1">Limpar filtros</button>' : "") +
+      ativosHtml() +
       '<button type="button" class="bl-copiar" data-foto-aba="motor-ocioso" title="Copia a imagem da evolução, do Top 5, de Por processo, das Conclusões e dos Veículos menos usados (com os filtros atuais) para colar com Ctrl+V">📋 Copiar imagem</button>' +
       '<p class="ctx">' + rows.length + " " + plural(rows.length, "veículo leve", "veículos leves") + " (" + nAtv + " " + plural(nAtv, "ativo", "ativos") + ", " + nIna + " " + plural(nIna, "inativo", "inativos") + "), " + (kds ? (fO.de === fO.ate ? "em " : "de ") + perTexto(fO) : esc(m.periodo)) + "</p></div>";
 
@@ -769,6 +786,7 @@ window.iniciarPainel = function (D) {
       (F.diasEv.length ? perControle("permanencia", F.st, F.diasEv, F.f) : "") +
       '<div class="campo"><span class="rot">Calor por</span><div class="pills" role="group" aria-label="Medida do mapa de calor"><button type="button" data-medida="tempo" aria-pressed="' + (pm.medida === "tempo") + '">Tempo parado</button><button type="button" data-medida="vezes" aria-pressed="' + (pm.medida === "vezes") + '">Nº de permanências</button></div></div>' +
       (fil_.processo || hierAtiva() || F.st.p !== F.st.padrao ? '<button type="button" class="limpar" data-limpar="1">Limpar filtros</button>' : "") +
+      ativosHtml() +
       '<button type="button" class="bl-copiar" data-foto-aba="permanencia" title="Copia a imagem do mapa, dos Locais de permanência e das Permanências mais longas (com os filtros atuais) para colar com Ctrl+V">📋 Copiar imagem</button>' + "</div>";
 
     // Nas observações, só estabelecimentos (posto, padaria, restaurante...), nunca cercas com nome de colaborador.
@@ -1933,6 +1951,7 @@ window.iniciarPainel = function (D) {
       '<p class="bl-per"><b>' + faixaExt(S.ini, S.fim) + "</b>, comparada com " + faixaExt(S.ant[0], S.ant[6]) + ".</p></div></div>" +
       '<div class="filtros bl-fil"><label>Processo<select data-fil="processo" id="r-processo">' + opcoes(lista, fil_.processo, D.escopo && D.escopo !== "todos" ? "Todos os meus processos" : "Todos os processos") + "</select></label>" + hR.html +
       (fil_.processo || hierAtiva() || !todosTurnos() || fil_.horas ? '<button type="button" class="limpar" data-limpar="1">Limpar filtros</button>' : "") +
+      ativosHtml() +
       '<button type="button" class="bl-copiar" data-copiar-resumo="1" title="Copia a imagem do resumo para colar (Ctrl+V) no WhatsApp ou no e-mail">📋 Copiar imagem</button></div></header>';
 
     function bloco(cls, icone, titulo, corpo, ate) {

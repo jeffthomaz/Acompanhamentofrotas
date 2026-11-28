@@ -115,6 +115,10 @@ def recorte(D, procs):
         P["eventos"] = [e for e in P["eventos"] if e[0] in P["veiculos"]]
         if not P["eventos"]:
             d.pop("permanencia")
+    if "ativas" in d:  # só as frotas que o grupo enxerga
+        vis = set((d.get("comportamento") or {}).get("frotas", {})) | set((d.get("permanencia") or {}).get("veiculos", {})) | \
+            {v["id"] for v in (d.get("motorOcioso") or {}).get("veiculos", [])} | set((d.get("conectividade") or {}).get("frotas", {}))
+        d["ativas"] = [f for f in d["ativas"] if f in vis]
     if "cameras" in d:
         M = d["cameras"]
         M["proc"] = {p: r for p, r in M["proc"].items() if chave_proc(p) in procs}
@@ -501,6 +505,12 @@ def marcar_ativas(D):
     if not os.path.exists(caminho) or "motorOcioso" not in D:
         return
     A = {norm(f).upper(): v for f, v in json.load(open(caminho, encoding="utf-8"))["frotas"].items()}
+    # Lista das frotas ativas (28/11/2026): o painel conta quantas ativas há para os filtros escolhidos.
+    try:
+        ina = {norm(f).upper() for f in json.load(open(os.path.join(os.path.dirname(caminho), "frotas_inativas.json"), encoding="utf-8"))["frotas"]}
+    except (OSError, ValueError, KeyError):
+        ina = set()
+    D["ativas"] = sorted(f for f, v in A.items() if v is True and f not in ina)
     for v in D["motorOcioso"].get("veiculos", []):
         if A.get(norm(v.get("id", "")).upper()) is False:
             v["inativa"] = 1
