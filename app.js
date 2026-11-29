@@ -2450,6 +2450,11 @@ window.iniciarPainel = function (D) {
         filter: function (n) { return !(n.classList && (n.classList.contains("bl-copiar") || n.classList.contains("limpar"))); } });
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
       b.textContent = "✓ Copiada — cole com Ctrl+V";
+      // Aviso do HD (29/11/2026): o WhatsApp reduz a imagem se não marcar HD ao enviar.
+      var av = document.getElementById("aviso-hd");
+      if (!av) { av = document.createElement("div"); av.id = "aviso-hd"; av.className = "aviso-hd"; av.setAttribute("role", "status"); document.body.appendChild(av); }
+      av.innerHTML = "<b>Imagem copiada.</b> Ao enviar no WhatsApp, selecione a opção de imagem <b>HD</b> para melhorar a imagem.";
+      av.classList.add("on"); clearTimeout(av._t); av._t = setTimeout(function () { av.classList.remove("on"); }, 8000);
     } catch (err) { console.error(err); b.textContent = "Não copiou — tente de novo"; }
     q.classList.remove("bl-cap");
     setTimeout(function () { b.disabled = false; b.textContent = t0; }, 3000);
