@@ -2118,7 +2118,7 @@ window.iniciarPainel = function (D) {
     }
 
     // Marca d'água no pé do Boletim (29/11/2026); sai também na imagem copiada.
-    var rodape = '<p class="bl-marca-agua">© 2026 Bioenergética Aroeira S/A · Tupaciguara/MG · Desenvolvido por linkedin.com/in/jefferson-thomaz-6b3820321</p>';
+    var rodape = '<p class="bl-marca-agua">© 2026 Bioenergética Aroeira S/A · Tupaciguara/MG · www.bioaroeira.com.br · Desenvolvido por linkedin.com/in/jefferson-thomaz-6b3820321</p>';
     return '<div class="bl">' + topo + (partes.length ? '<div class="bl-fio">' + partes.join("") + "</div>" + rodape : '<p class="cs">Ainda sem dados desta semana.</p>') + "</div>";
   }
 
@@ -2332,7 +2332,7 @@ window.iniciarPainel = function (D) {
         (perT ? "<b>" + esc(perT) + "</b>" : "") + (fl.length ? (perT ? " · " : "") + esc(fl.join(" · ")) : (perT ? " · todos os processos" : "")) + "</p></div></div>";
       Array.prototype.forEach.call(painel.children, function (n) { if (!FA.keep.some(function (sel) { return n.matches(sel); })) n.style.display = "none"; });
       painel.insertBefore(cab, painel.firstChild);
-      var pe_ = document.createElement("p"); pe_.className = "bl-marca-agua"; pe_.textContent = "© 2026 Bioenergética Aroeira S/A · Tupaciguara/MG · Desenvolvido por linkedin.com/in/jefferson-thomaz-6b3820321"; painel.appendChild(pe_);
+      var pe_ = document.createElement("p"); pe_.className = "bl-marca-agua"; pe_.textContent = "© 2026 Bioenergética Aroeira S/A · Tupaciguara/MG · www.bioaroeira.com.br · Desenvolvido por linkedin.com/in/jefferson-thomaz-6b3820321"; painel.appendChild(pe_);
       await new Promise(function (r) { var im = cab.querySelector("img"); if (im.complete) r(); else { im.onload = im.onerror = r; } });
       // Mantém a largura do conteúdo igual à da tela (o padding do quadro vai por fora), senão as colunas apertam.
       var wP = painel.getBoundingClientRect().width, stO = painel.getAttribute("style") || "";
