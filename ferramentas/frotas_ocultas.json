@@ -1,0 +1,6 @@
+{
+  "_comentario": "Frotas ativas escondidas dos relatórios do painel (saem de todas as abas, mas contam no total de veículos ativos sem filtro). Uso: frota ainda sem dono definido. Aplicado em gerar_acesso.py.",
+  "frotas": [
+    "40715"
+  ]
+}

@@ -102,7 +102,7 @@ window.iniciarPainel = function (D) {
     var C = (D.comportamento || {}).frotas || {}, P = (D.permanencia || {}).veiculos || {}, K = (D.conectividade || {}).frotas || {};
     Object.keys(C).forEach(function (f) { add(f, C[f]); }); Object.keys(P).forEach(function (f) { add(f, P[f]); });
     ((D.motorOcioso || {}).veiculos || []).forEach(function (v) { add(v.id, v); }); Object.keys(K).forEach(function (f) { add(f, K[f]); });
-    return at.filter(function (f) { return (rs[f] || []).some(function (r) { return noProc(r.processo); }); }).length;
+    return at.filter(function (f) { return (rs[f] || []).some(function (r) { return noProc(r.processo); }); }).length + (fil_.processo ? 0 : D.ativasOcultas || 0);
   }
   function ativosFiltro() {
     var at = D.ativas || [], rs = {};
@@ -110,7 +110,8 @@ window.iniciarPainel = function (D) {
     var C = (D.comportamento || {}).frotas || {}, P = (D.permanencia || {}).veiculos || {}, K = (D.conectividade || {}).frotas || {};
     Object.keys(C).forEach(function (f) { add(f, C[f]); }); Object.keys(P).forEach(function (f) { add(f, P[f]); });
     ((D.motorOcioso || {}).veiculos || []).forEach(function (v) { add(v.id, v); }); Object.keys(K).forEach(function (f) { add(f, K[f]); });
-    return at.filter(function (f) { return (rs[f] || []).some(function (r) { return noProc(r.processo) && hierOk(r); }); }).length;
+    // + frotas ativas escondidas dos relatórios (frotas_ocultas.json), só quando não há filtro de processo nem de hierarquia
+    return at.filter(function (f) { return (rs[f] || []).some(function (r) { return noProc(r.processo) && hierOk(r); }); }).length + (fil_.processo || hierAtiva() ? 0 : D.ativasOcultas || 0);
   }
   function ativosHtml() {
     if (!D.ativas) return "";

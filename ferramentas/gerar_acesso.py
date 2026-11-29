@@ -84,6 +84,7 @@ def recorte(D, procs):
     d["escopo"] = "todos" if procs is None else sorted(procs)
     if procs is None:
         return d
+    d.pop("ativasOcultas", None)  # frotas ocultas não têm processo: só entram no total do escopo "todos"
     if "comportamento" in d:
         C = d["comportamento"]
         C["frotas"] = {f: v for f, v in C["frotas"].items() if chave_proc(v["processo"]) in procs}
@@ -457,9 +458,24 @@ def aplicar_hierarquia(D):
                 v.pop(k, None)
 
 
-def remover_excluidas(D):
+def remover_ocultas(D):
+    """Esconde de todas as abas as frotas de ferramentas/frotas_ocultas.json (ativas, sem dono definido, 29/11/2026).
+    Guarda em D["ativasOcultas"] quantas delas são ativas, para o total de veículos ativos sem filtro."""
+    caminho = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frotas_ocultas.json")
+    if not os.path.exists(caminho):
+        return
+    oc = [norm(f).upper() for f in json.load(open(caminho, encoding="utf-8"))["frotas"]]
+    try:
+        A = {norm(f).upper(): v for f, v in json.load(open(os.path.join(os.path.dirname(caminho), "frotas_ativas.json"), encoding="utf-8"))["frotas"].items()}
+    except (OSError, ValueError, KeyError):
+        A = {}
+    D["ativasOcultas"] = sum(1 for f in oc if A.get(f, True) is True)
+    remover_excluidas(D, caminho)
+
+
+def remover_excluidas(D, caminho=None):
     """Tira de todas as abas as frotas de ferramentas/frotas_excluidas.json (inativas)."""
-    caminho = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frotas_excluidas.json")
+    caminho = caminho or os.path.join(os.path.dirname(os.path.abspath(__file__)), "frotas_excluidas.json")
     if not os.path.exists(caminho):
         return
     fora = {norm(f).upper() for f in json.load(open(caminho, encoding="utf-8"))["frotas"]}
@@ -542,6 +558,7 @@ def preparar(fonte):
     if feitos:
         print("%d frota(s) sem processo completadas pelo processo de outra aba" % len(feitos))
     remover_excluidas(D)
+    remover_ocultas(D)
     remover_inativas(D)
     marcar_ativas(D)
     remover_locais(D)
