@@ -2117,7 +2117,8 @@ window.iniciarPainel = function (D) {
       partes.push(bloco("bl-pp", BL_ICO.pp, "Permanência", '<p class="bl-frase">' + fraseP + '</p>' + (window.painelFp ? locaisH.replace('<h4>Principais locais de parada</h4>', '<h4>Principais locais de parada e as frotas que ficaram mais tempo em cada um</h4>').replace('class="bl-locs"', 'class="bl-locs bl-fp"') : locaisH), pe.ate));
     }
 
-    var rodape = ""; // frase final da mensagem retirada do Resumo a pedido do usuário (25/11/2026)
+    // Marca d'água no pé do Boletim (29/11/2026); sai também na imagem copiada.
+    var rodape = '<p class="bl-marca-agua">© 2026 Bioenergética Aroeira S/A · Tupaciguara/MG · Desenvolvido por Jefferson Thomaz</p>';
     return '<div class="bl">' + topo + (partes.length ? '<div class="bl-fio">' + partes.join("") + "</div>" + rodape : '<p class="cs">Ainda sem dados desta semana.</p>') + "</div>";
   }
 
@@ -2331,6 +2332,7 @@ window.iniciarPainel = function (D) {
         (perT ? "<b>" + esc(perT) + "</b>" : "") + (fl.length ? (perT ? " · " : "") + esc(fl.join(" · ")) : (perT ? " · todos os processos" : "")) + "</p></div></div>";
       Array.prototype.forEach.call(painel.children, function (n) { if (!FA.keep.some(function (sel) { return n.matches(sel); })) n.style.display = "none"; });
       painel.insertBefore(cab, painel.firstChild);
+      var pe_ = document.createElement("p"); pe_.className = "bl-marca-agua"; pe_.textContent = "© 2026 Bioenergética Aroeira S/A · Tupaciguara/MG · Desenvolvido por Jefferson Thomaz"; painel.appendChild(pe_);
       await new Promise(function (r) { var im = cab.querySelector("img"); if (im.complete) r(); else { im.onload = im.onerror = r; } });
       // Mantém a largura do conteúdo igual à da tela (o padding do quadro vai por fora), senão as colunas apertam.
       var wP = painel.getBoundingClientRect().width, stO = painel.getAttribute("style") || "";
@@ -2339,7 +2341,7 @@ window.iniciarPainel = function (D) {
       painel.style.width = (wP + parseFloat(cs_.paddingLeft) + parseFloat(cs_.paddingRight) + 2) + "px";
       fundo = getComputedStyle(painel).backgroundColor;
       var blob = await window.htmlToImage.toBlob(painel, { pixelRatio: 3, backgroundColor: fundo,
-        filter: function (n) { return !(n.classList && (n.classList.contains("leaflet-control-zoom") || n.classList.contains("leaflet-control-layers"))); } }).finally(function () { painel.classList.remove("foto-quadro"); painel.setAttribute("style", stO); cab.remove(); });
+        filter: function (n) { return !(n.classList && (n.classList.contains("leaflet-control-zoom") || n.classList.contains("leaflet-control-layers"))); } }).finally(function () { painel.classList.remove("foto-quadro"); painel.setAttribute("style", stO); cab.remove(); pe_.remove(); });
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
       ok = true;
     } catch (err) { console.error(err); }
