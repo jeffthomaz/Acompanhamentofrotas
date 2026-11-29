@@ -1,5 +1,5 @@
 {
- "_obs": "Frota ativa (SIM) ou só por rastreabilidade (NÃO), da tabela unificada de 17/11/2026 (alerta entre 17/10 e 16/11, corrigido pelo usuário).",
+ "_obs": "Frota ativa (SIM) ou só por rastreabilidade (NÃO), da tabela unificada de 17/11/2026 (alerta entre 17/10 e 16/11, corrigido pelo usuário). 30066, 30113 e 40815 marcadas como ativas pelo usuário em 29/11/2026 (estavam conectadas e fora da tabela).",
  "frotas": {
   "10095": true,
   "10132": true,
@@ -18,7 +18,7 @@
   "30054": true,
   "30055": true,
   "30062": true,
-  "30066": false,
+  "30066": true,
   "30067": true,
   "30068": true,
   "30069": true,
@@ -55,7 +55,7 @@
   "30110": true,
   "30111": true,
   "30112": false,
-  "30113": false,
+  "30113": true,
   "30114": true,
   "30115": true,
   "30116": true,
@@ -228,7 +228,7 @@
   "40812": true,
   "40813": true,
   "40814": true,
-  "40815": false,
+  "40815": true,
   "40816": true,
   "40817": true,
   "40818": true,
