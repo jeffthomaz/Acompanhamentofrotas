@@ -1960,11 +1960,15 @@ window.iniciarPainel = function (D) {
     c = rzComportamento(S); o = rzOcioso(S); pe = rzPermanencia(S); // de novo, com os filtros já acertados
     // Boletim semanal com o logo da Bioenergética Aroeira (26/11/2026); logo-verde.png = logo-branco.png em verde.
     var topo = '<header class="bl-topo"><div class="bl-marca"><img class="bl-logo" src="logo-verde.png?v=202611261130" alt="Bioenergética Aroeira" width="49" height="64"><div><h2 class="bl-tit">Boletim semanal</h2>' +
-      '<p class="bl-per"><b>' + faixaExt(S.ini, S.fim) + "</b>, comparada com " + faixaExt(S.ant[0], S.ant[6]) + ".</p></div></div>" +
+      '<p class="bl-per"><b>' + faixaExt(S.ini, S.fim) + "</b>, comparada com " + faixaExt(S.ant[0], S.ant[6]) + "." +
+      // Na imagem os campos de filtro somem; fica só o texto do que foi filtrado (01/12/2026).
+      (function () { var t = []; if (fil_.processo) t.push(fil_.processo.toLowerCase()); var h = fil_.h || {}; NIV_H.forEach(function (n) { if (h[n[0]]) t.push(n[2] + " " + h[n[0]]); });
+        return '<span class="bl-filtxt">' + (t.length ? " Filtro: " + esc(t.join(" · ")) + "." : " Todos os processos.") + "</span>"; })() + "</p></div></div>" +
       '<div class="filtros bl-fil"><label>Processo<select data-fil="processo" id="r-processo">' + opcoes(lista, fil_.processo, D.escopo && D.escopo !== "todos" ? "Todos os meus processos" : "Todos os processos") + "</select></label>" + hR.html +
       (fil_.processo || hierAtiva() || !todosTurnos() || fil_.horas ? '<button type="button" class="limpar" data-limpar="1">Limpar filtros</button>' : "") +
       ativosHtml() +
-      '<button type="button" class="bl-copiar" data-copiar-resumo="1" title="Copia a imagem do resumo para colar (Ctrl+V) no WhatsApp ou no e-mail">📋 Copiar imagem</button></div></header>';
+      '<button type="button" class="bl-copiar" data-copiar-resumo="1" title="Copia a imagem do resumo para colar (Ctrl+V) no WhatsApp ou no e-mail">📋 Copiar imagem</button>' +
+      '<button type="button" class="bl-copiar bl-baixar" data-baixar-resumo="1" title="Baixa a imagem do boletim em resolução máxima; no WhatsApp, envie como Documento para não perder qualidade">⬇ Baixar imagem</button></div></header>';
 
     function bloco(cls, icone, titulo, corpo, ate) {
       // Cada seção tem o próprio botão de copiar: imagens menores saem mais nítidas no WhatsApp (25/11/2026).
@@ -2457,7 +2461,7 @@ window.iniciarPainel = function (D) {
     if (!window.htmlToImage || !navigator.clipboard || !window.ClipboardItem) { b.textContent = "Este navegador não copia imagens"; setTimeout(function () { b.textContent = t0; }, 3000); return; }
     b.disabled = true; b.textContent = "Copiando…";
     try {
-      fixarSvg(q); if (sec) q.classList.add("bl-cap");
+      fixarSvg(q); if (sec) q.classList.add("bl-cap"); else q.classList.add("bl-capt");
       var blob = window.htmlToImage.toBlob(q, { pixelRatio: 3, backgroundColor: getComputedStyle(q).backgroundColor || "#fff", // 3x: nítido mesmo com a compressão do WhatsApp
         filter: function (n) { return !(n.classList && (n.classList.contains("bl-copiar") || n.classList.contains("limpar"))); } });
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
@@ -2468,7 +2472,30 @@ window.iniciarPainel = function (D) {
       av.innerHTML = "<b>Imagem copiada.</b> Ao enviar no WhatsApp, selecione a opção de imagem <b>HD</b> para melhorar a imagem.";
       av.classList.add("on"); clearTimeout(av._t); av._t = setTimeout(function () { av.classList.remove("on"); }, 8000);
     } catch (err) { console.error(err); b.textContent = "Não copiou — tente de novo"; }
-    q.classList.remove("bl-cap");
+    q.classList.remove("bl-cap"); q.classList.remove("bl-capt");
+    setTimeout(function () { b.disabled = false; b.textContent = t0; }, 3000);
+  });
+  // Baixar imagem do Boletim (01/12/2026): PNG 4x em arquivo. Enviado como Documento no WhatsApp não é comprimido,
+  // então fica nítido mesmo com o boletim inteiro (a imagem colada passa pela redução do WhatsApp, mesmo em HD).
+  function avisoTela(html) {
+    var av = document.getElementById("aviso-hd");
+    if (!av) { av = document.createElement("div"); av.id = "aviso-hd"; av.className = "aviso-hd"; av.setAttribute("role", "status"); document.body.appendChild(av); }
+    av.innerHTML = html; av.classList.add("on"); clearTimeout(av._t); av._t = setTimeout(function () { av.classList.remove("on"); }, 10000);
+  }
+  painel.addEventListener("click", async function (e) {
+    var b = e.target.closest("[data-baixar-resumo]"); if (!b || b.disabled) return;
+    var q = painel.querySelector(".bl"); if (!q || !window.htmlToImage) return;
+    var t0 = b.textContent; b.disabled = true; b.textContent = "Gerando…";
+    try {
+      fixarSvg(q); q.classList.add("bl-capt");
+      var url = await window.htmlToImage.toPng(q, { pixelRatio: 4, backgroundColor: getComputedStyle(q).backgroundColor || "#fff",
+        filter: function (n) { return !(n.classList && (n.classList.contains("bl-copiar") || n.classList.contains("limpar"))); } });
+      var a = document.createElement("a"), per = (q.querySelector(".bl-per b") || {}).textContent || "";
+      a.href = url; a.download = "Boletim semanal" + (per ? " - " + per.replace(/[\\/:*?"<>|]/g, "") : "") + ".png"; document.body.appendChild(a); a.click(); a.remove();
+      b.textContent = "✓ Baixada";
+      avisoTela("<b>Imagem baixada em resolução máxima.</b> No WhatsApp, envie pelo 📎 como <b>Documento</b> (não como Foto) para ela chegar sem perder qualidade.");
+    } catch (err) { console.error(err); b.textContent = "Não baixou — tente de novo"; }
+    q.classList.remove("bl-capt");
     setTimeout(function () { b.disabled = false; b.textContent = t0; }, 3000);
   });
   var FOTOS_LIGADO = false; // desabilitado a pedido do usuário em 23/11/2026; para voltar, trocar para true
