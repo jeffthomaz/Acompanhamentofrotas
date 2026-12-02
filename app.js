@@ -1768,12 +1768,59 @@ window.iniciarPainel = function (D) {
   }
   // ---------- Aba Indicadores (02/12/2026): ocorrências por km rodado de cada colaborador. Só para quem tem o flag "in". ----------
   // Aguardando a base de km por colaborador (vai ser casada com as ocorrências de cada um).
+  var indUo = "", indOrd = "ind"; // estado da aba Indicadores (UO escolhida e ordem do ranking)
   function abaIndicadores() {
-    var I = D.indicadores;
-    if (!I) return '<section class="card"><h3>Indicadores por colaborador</h3><p class="cs">Ocorrências em relação aos km rodados por cada colaborador.</p>' +
-      '<p>Esta aba está sendo montada. Assim que a base que mostra quantos km cada colaborador rodou chegar, ela é casada com as ocorrências de cada um e o ranking aparece aqui.</p>' +
-      '<p class="cs">Visível só para você por enquanto.</p></section>';
-    return "";
+    var I = D.indicadores, fic = !I;
+    if (fic) {
+      // DADOS FICTÍCIOS (02/12/2026) só para montar o visual; trocar pela base de km por colaborador quando chegar.
+      var semente = 7, rnd = function () { semente = (semente * 16807) % 2147483647; return (semente - 1) / 2147483646; };
+      var UOS = [["TRATOS CULTURAIS", 3.2], ["TRANSPORTE", 5.8], ["MANUTENÇÃO AUTOMOTIVA", 4.1], ["FACILITIES", 2.6], ["PULVERIZADORES", 6.4], ["DISTRIBUIÇÃO DE VINHAÇA", 4.9], ["COLHEITA", 3.7]];
+      var cols = [];
+      for (var k = 1; k <= 34; k++) {
+        var u = UOS[Math.floor(rnd() * UOS.length)], km = Math.round(350 + rnd() * 3600);
+        var oc = Math.max(0, Math.round(km / 100 * u[1] * (0.35 + rnd() * 1.5)));
+        cols.push({ nome: "Colaborador " + (k < 10 ? "0" : "") + k, uo: u[0], km: km, oc: oc });
+      }
+      I = { periodo: "01/11/2026 a 30/11/2026", meta: 5, colaboradores: cols };
+    }
+    var meta = I.meta || 5, todos = I.colaboradores || [];
+    var uos = unicos(todos.map(function (c) { return c.uo; }));
+    if (indUo && uos.indexOf(indUo) < 0) indUo = "";
+    var L = todos.filter(function (c) { return !indUo || c.uo === indUo; });
+    var idx = function (oc, km) { return km ? oc / km * 100 : 0; };
+    var kmT = sum(L, function (c) { return c.km; }), ocT = sum(L, function (c) { return c.oc; }), med = idx(ocT, kmT);
+    var acima = L.filter(function (c) { return idx(c.oc, c.km) > meta; }).length;
+    var aviso = fic ? '<p class="ind-fic"><b>Dados fictícios</b> só para montar o visual. Os números e os colaboradores não são reais; quando a base de km por colaborador chegar, entram os dados de verdade.</p>' : "";
+    var filtros = '<div class="filtros"><label>Unidade organizacional (UO)<select id="ind-uo">' + opcoes(uos, indUo, "Todas as UOs") + "</select></label>" +
+      (indUo ? '<button type="button" class="limpar" data-ind-uo="">Limpar filtro</button>' : "") +
+      '<p class="ind-per">Período: <b>' + esc(I.periodo || "") + "</b> · índice = ocorrências ÷ km rodados × 100</p></div>";
+    var kp = function (v, r, sub, cls) { return '<div class="ind-kpi' + (cls ? " " + cls : "") + '"><strong>' + v + "</strong><span>" + r + "</span>" + (sub ? "<small>" + sub + "</small>" : "") + "</div>"; };
+    var kpis = '<div class="ind-kpis">' + kp(num(kmT, 0) + " km", "rodados no período", num(L.length, 0) + " colaboradores") + kp(num(ocT, 0), "ocorrências", "do mesmo período") +
+      kp(num(med, 1), "ocorrências a cada 100 km", "média " + (indUo ? "da UO" : "geral") + " · meta " + num(meta, 0), med > meta ? "ruim" : "bom") +
+      kp(num(acima, 0), plural(acima, "colaborador acima da meta", "colaboradores acima da meta"), L.length ? num(acima / L.length * 100, 0) + "% dos colaboradores" : "", acima ? "ruim" : "bom") + "</div>";
+    // Por UO: índice de cada unidade, com km e ocorrências; clique filtra o ranking.
+    var porUo = uos.map(function (u) { var cs = todos.filter(function (c) { return c.uo === u; }), km = sum(cs, function (c) { return c.km; }), oc = sum(cs, function (c) { return c.oc; }); return { uo: u, km: km, oc: oc, n: cs.length, i: idx(oc, km) }; })
+      .sort(function (a, b) { return b.i - a.i; });
+    var mxU = Math.max.apply(null, [meta * 1.2].concat(porUo.map(function (x) { return x.i; })));
+    var uoH = '<section class="card ind-uo"><h3>Por unidade organizacional</h3><p class="cs">Ocorrências a cada 100 km de cada UO. A linha é a meta (' + num(meta, 0) + "). Clique numa UO para ver só os colaboradores dela.</p><ul>" +
+      porUo.map(function (x) {
+        return '<li><button type="button" data-ind-uo="' + esc(indUo === x.uo ? "" : x.uo) + '" class="' + (indUo === x.uo ? "on" : "") + '" aria-pressed="' + (indUo === x.uo) + '"><span class="n cap">' + esc(x.uo.toLowerCase()) + '</span><span class="tr"><i class="' + (x.i > meta ? "ruim" : "bom") + '" style="width:' + (x.i / mxU * 100).toFixed(1) + '%"></i><u style="left:' + (meta / mxU * 100).toFixed(1) + '%"></u></span>' +
+          '<b class="' + (x.i > meta ? "ruim" : "") + '">' + num(x.i, 1) + '</b><small>' + num(x.oc, 0) + " ocorr. · " + num(x.km, 0) + " km · " + x.n + " colab.</small></button></li>";
+      }).join("") + "</ul></section>";
+    // Ranking de colaboradores
+    var rk = L.map(function (c) { return { c: c, i: idx(c.oc, c.km) }; });
+    rk.sort(indOrd === "km" ? function (a, b) { return b.c.km - a.c.km; } : indOrd === "oc" ? function (a, b) { return b.c.oc - a.c.oc; } : function (a, b) { return b.i - a.i || b.c.oc - a.c.oc; });
+    var mxI = Math.max.apply(null, [meta * 1.2].concat(rk.map(function (x) { return x.i; })));
+    var th = function (k, t) { return '<th><button type="button" data-ind-ord="' + k + '" class="' + (indOrd === k ? "on" : "") + '">' + t + (indOrd === k ? " ↓" : "") + "</button></th>"; };
+    var rank = '<section class="card ind-rank"><h3>Ranking por colaborador</h3><p class="cs">Do maior para o menor índice (mais ocorrências para cada km rodado). Vermelho: acima da meta de ' + num(meta, 0) + " a cada 100 km.</p>" +
+      '<div class="ind-tab"><table><thead><tr><th>#</th><th>Colaborador</th><th>UO</th>' + th("km", "Km rodados") + th("oc", "Ocorrências") + th("ind", "A cada 100 km") + "<th>vs. média</th></tr></thead><tbody>" +
+      rk.map(function (x, n) {
+        var dif = med ? (x.i - med) / med * 100 : 0, r = x.i > meta;
+        return "<tr" + (r ? ' class="ruim"' : "") + "><td>" + (n + 1) + "º</td><td><b>" + esc(x.c.nome) + '</b></td><td class="cap">' + esc(x.c.uo.toLowerCase()) + "</td><td>" + num(x.c.km, 0) + "</td><td>" + num(x.c.oc, 0) + "</td>" +
+          '<td class="ind-bar"><span><i style="width:' + (x.i / mxI * 100).toFixed(1) + '%"></i><u style="left:' + (meta / mxI * 100).toFixed(1) + '%"></u></span><b>' + num(x.i, 1) + "</b></td>" +
+          '<td class="' + (dif > 0 ? "sobe" : "cai") + '">' + (Math.abs(dif) < 0.5 ? "na média" : (dif > 0 ? "+" : "−") + num(Math.abs(dif), 0) + "%") + "</td></tr>";
+      }).join("") + "</tbody></table></div></section>";
+    return aviso + filtros + kpis + '<div class="ind-g">' + uoH + rank + "</div>";
   }
   function abaApresentacao() {
     // Dados reais do Comportamental (desde 19/11/2026). Acidentes do topo da pirâmide ainda não têm fonte: "a informar".
@@ -2154,6 +2201,12 @@ window.iniciarPainel = function (D) {
   var ABA_ICO = { "resumo": "M4 4h7v8H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 14h7v6H4z", "apresentacao": "M3 4h18v12H3zM12 16v4M8 20h8M7 12l3-3 2 2 4-4", "indicadores": "M4 20V10M10 20V4M16 20v-7M22 20H2" };
   var VIEWS = { "resumo": abaResumo, "comportamento": abaComportamento, "motor-ocioso": abaOcioso, "permanencia": abaPermanencia, "conectividade": abaConectividade, "cameras": abaCameras, "apresentacao": abaApresentacao, "indicadores": abaIndicadores };
   var tabs = document.getElementById("tabs"), painel = document.getElementById("painel"), fil = document.getElementById("filtro");
+  // Aba Indicadores: clique numa UO filtra o ranking; cabeçalhos ordenam.
+  painel.addEventListener("click", function (e) {
+    var u = e.target.closest("[data-ind-uo]"); if (u) { indUo = u.getAttribute("data-ind-uo"); render(); return; }
+    var o = e.target.closest("[data-ind-ord]"); if (o) { indOrd = o.getAttribute("data-ind-ord"); render(); }
+  });
+  painel.addEventListener("change", function (e) { if (e.target.id === "ind-uo") { indUo = e.target.value; render(); } });
 
   function atual() { var h = (location.hash || "").replace("#", ""); return ABAS.some(function (a) { return a.id === h; }) ? h : ABAS[0].id; }
   function render() {
