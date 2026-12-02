@@ -1820,7 +1820,24 @@ window.iniciarPainel = function (D) {
           '<td class="ind-bar"><span><i style="width:' + (x.i / mxI * 100).toFixed(1) + '%"></i><u style="left:' + (meta / mxI * 100).toFixed(1) + '%"></u></span><b>' + num(x.i, 1) + "</b></td>" +
           '<td class="' + (dif > 0 ? "sobe" : "cai") + '">' + (Math.abs(dif) < 0.5 ? "na média" : (dif > 0 ? "+" : "−") + num(Math.abs(dif), 0) + "%") + "</td></tr>";
       }).join("") + "</tbody></table></div></section>";
-    return aviso + filtros + kpis + '<div class="ind-g">' + uoH + rank + "</div>";
+    // Pódios (02/12/2026): os 3 melhores (menor índice). Colaborador só entra com pelo menos KM_MIN km, para não premiar quem quase não rodou.
+    var KM_MIN = 500;
+    var podio = function (tit, sub, itens) {
+      var ord = [1, 0, 2], cls = ["p1", "p2", "p3"];
+      return '<section class="card ind-pod"><h3>' + tit + '</h3><p class="cs">' + sub + '</p><div class="ind-pod-g">' +
+        ord.map(function (k) {
+          var x = itens[k]; if (!x) return '<div class="ind-pod-c vazio"></div>';
+          return '<div class="ind-pod-c ' + cls[k] + '"><span class="ind-med" aria-hidden="true">' + (k + 1) + "º</span><b>" + esc(x.nome) + '</b><span class="cap">' + esc(x.sub) + "</span>" +
+            '<strong>' + num(x.i, 1) + '</strong><small>a cada 100 km</small><small>' + num(x.oc, 0) + " ocorr. · " + num(x.km, 0) + " km</small>" +
+            '<div class="ind-deg" style="height:' + [5.2, 3.8, 2.8][k] + 'rem"><span>' + (k + 1) + "</span></div></div>";
+        }).join("") + "</div></section>";
+    };
+    var topC = L.filter(function (c) { return c.km >= KM_MIN; }).map(function (c) { return { nome: c.nome, sub: c.uo.toLowerCase(), i: idx(c.oc, c.km), oc: c.oc, km: c.km }; })
+      .sort(function (a, b) { return a.i - b.i || b.km - a.km; }).slice(0, 3);
+    var topP = porUo.slice().sort(function (a, b) { return a.i - b.i; }).slice(0, 3).map(function (x) { return { nome: x.uo.toLowerCase(), sub: x.n + " colaboradores", i: x.i, oc: x.oc, km: x.km }; });
+    var podios = '<div class="ind-pods">' + podio("Pódio dos colaboradores", "Os 3 com menos ocorrências a cada 100 km" + (indUo ? " na UO escolhida" : "") + " (mínimo de " + num(KM_MIN, 0) + " km rodados).", topC) +
+      podio("Pódio dos processos", "As 3 UOs com menos ocorrências a cada 100 km.", topP).replace('class="cap">' , 'class="cap">').replace(/<b>([^<]*)<\/b>/g, '<b class="cap">$1</b>') + "</div>";
+    return aviso + filtros + kpis + podios + '<div class="ind-g">' + uoH + rank + "</div>";
   }
   function abaApresentacao() {
     // Dados reais do Comportamental (desde 19/11/2026). Acidentes do topo da pirâmide ainda não têm fonte: "a informar".
