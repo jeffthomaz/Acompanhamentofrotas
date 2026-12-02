@@ -600,15 +600,23 @@ def marcar_apresentacao(usuarios):
     except (OSError, ValueError, KeyError):
         fpl = []
     fps = {id_usuario(l) for l in fpl}
+    # in=1: vê a aba Indicadores (ferramentas/indicadores_usuarios.json, 02/12/2026)
+    try:
+        inl = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "indicadores_usuarios.json"), encoding="utf-8"))["usuarios"]
+    except (OSError, ValueError, KeyError):
+        inl = []
+    ins = {id_usuario(l) for l in inl}
     out = {}
     for uid, u in usuarios.items():
-        u = {k: v for k, v in u.items() if k not in ("ap", "dv", "fp")}
+        u = {k: v for k, v in u.items() if k not in ("ap", "dv", "fp", "in")}
         if uid in ids:
             u["ap"] = 1
         if uid in dvs:
             u["dv"] = 1
         if uid in fps:
             u["fp"] = 1
+        if uid in ins:
+            u["in"] = 1
         out[uid] = u
     return out
 

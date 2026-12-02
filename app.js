@@ -8,9 +8,10 @@ window.iniciarPainel = function (D) {
     { id: "permanencia", nome: "Permanência", tem: "permanencia" },
     { id: "conectividade", nome: "Conectividade", tem: "conectividade" },
     { id: "cameras", nome: "Câmeras", tem: "cameras" },
-    { id: "apresentacao", nome: "Apresentação", tem: "apresentacao" }
+    { id: "apresentacao", nome: "Apresentação", tem: "apresentacao" },
+    { id: "indicadores", nome: "Indicadores", tem: "indicadores" }
   // Apresentação guardada (02/12/2026): o código fica, a aba não aparece para ninguém. Para voltar, APRESENTACAO_LIGADA = true.
-  ].filter(function (a) { return a.tem === "apresentacao" ? APRESENTACAO_LIGADA && !!window.painelAp : a.tem === "resumo" ? D.comportamento || D.motorOcioso || D.permanencia || D.conectividade || D.cameras : D[a.tem]; });
+  ].filter(function (a) { return a.tem === "apresentacao" ? APRESENTACAO_LIGADA && !!window.painelAp : a.tem === "indicadores" ? !!window.painelIn : a.tem === "resumo" ? D.comportamento || D.motorOcioso || D.permanencia || D.conectividade || D.cameras : D[a.tem]; });
   var filtro = "Todos";
   var ordem = {};
 
@@ -1765,6 +1766,15 @@ window.iniciarPainel = function (D) {
     if (apm.pontos.length) mapa.fitBounds(L.latLngBounds(apm.pontos.map(function (p) { return [p[0], p[1]]; })).pad(.08), { maxZoom: 12 });
     else mapa.setView([-18.6, -48.6], 9);
   }
+  // ---------- Aba Indicadores (02/12/2026): ocorrências por km rodado de cada colaborador. Só para quem tem o flag "in". ----------
+  // Aguardando a base de km por colaborador (vai ser casada com as ocorrências de cada um).
+  function abaIndicadores() {
+    var I = D.indicadores;
+    if (!I) return '<section class="card"><h3>Indicadores por colaborador</h3><p class="cs">Ocorrências em relação aos km rodados por cada colaborador.</p>' +
+      '<p>Esta aba está sendo montada. Assim que a base que mostra quantos km cada colaborador rodou chegar, ela é casada com as ocorrências de cada um e o ranking aparece aqui.</p>' +
+      '<p class="cs">Visível só para você por enquanto.</p></section>';
+    return "";
+  }
   function abaApresentacao() {
     // Dados reais do Comportamental (desde 19/11/2026). Acidentes do topo da pirâmide ainda não têm fonte: "a informar".
     var C = D.comportamento;
@@ -2141,8 +2151,8 @@ window.iniciarPainel = function (D) {
   }
 
   // Ícone de cada aba (as mesmas figuras dos cards do Resumo; o Resumo usa um painel de blocos).
-  var ABA_ICO = { "resumo": "M4 4h7v8H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 14h7v6H4z", "apresentacao": "M3 4h18v12H3zM12 16v4M8 20h8M7 12l3-3 2 2 4-4" };
-  var VIEWS = { "resumo": abaResumo, "comportamento": abaComportamento, "motor-ocioso": abaOcioso, "permanencia": abaPermanencia, "conectividade": abaConectividade, "cameras": abaCameras, "apresentacao": abaApresentacao };
+  var ABA_ICO = { "resumo": "M4 4h7v8H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 14h7v6H4z", "apresentacao": "M3 4h18v12H3zM12 16v4M8 20h8M7 12l3-3 2 2 4-4", "indicadores": "M4 20V10M10 20V4M16 20v-7M22 20H2" };
+  var VIEWS = { "resumo": abaResumo, "comportamento": abaComportamento, "motor-ocioso": abaOcioso, "permanencia": abaPermanencia, "conectividade": abaConectividade, "cameras": abaCameras, "apresentacao": abaApresentacao, "indicadores": abaIndicadores };
   var tabs = document.getElementById("tabs"), painel = document.getElementById("painel"), fil = document.getElementById("filtro");
 
   function atual() { var h = (location.hash || "").replace("#", ""); return ABAS.some(function (a) { return a.id === h; }) ? h : ABAS[0].id; }
@@ -2160,7 +2170,7 @@ window.iniciarPainel = function (D) {
     if (apm.mapa) { apm.mapa.remove(); apm.mapa = null; }
     if (id === "apresentacao") montarMapaAp();
     fil.hidden = true;
-    var blocos = { "apresentacao": { real: false, periodo: "Apresentação" }, "resumo": { real: !D.exemplo, periodo: "Semana de segunda a domingo" }, "comportamento": D.comportamento, "motor-ocioso": D.motorOcioso, "permanencia": D.permanencia, "conectividade": D.conectividade, "cameras": D.cameras }, b = blocos[id], real = b && b.real;
+    var blocos = { "apresentacao": { real: false, periodo: "Apresentação" }, "indicadores": { real: !!D.indicadores, periodo: "Indicadores" }, "resumo": { real: !D.exemplo, periodo: "Semana de segunda a domingo" }, "comportamento": D.comportamento, "motor-ocioso": D.motorOcioso, "permanencia": D.permanencia, "conectividade": D.conectividade, "cameras": D.cameras }, b = blocos[id], real = b && b.real;
     document.getElementById("periodo").textContent = real ? b.periodo + " · dados reais" : D.periodo;
     document.getElementById("aviso").hidden = real || !D.exemplo;
   }
