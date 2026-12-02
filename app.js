@@ -1,4 +1,5 @@
 window.iniciarPainel = function (D) {
+  var APRESENTACAO_LIGADA = false; // aba Apresentação guardada em 02/12/2026
   // Abas sem dados para o grupo do usuário não aparecem.
   var ABAS = [
     { id: "resumo", nome: "Resumo", tem: "resumo" },
@@ -8,7 +9,8 @@ window.iniciarPainel = function (D) {
     { id: "conectividade", nome: "Conectividade", tem: "conectividade" },
     { id: "cameras", nome: "Câmeras", tem: "cameras" },
     { id: "apresentacao", nome: "Apresentação", tem: "apresentacao" }
-  ].filter(function (a) { return a.tem === "apresentacao" ? !!window.painelAp : a.tem === "resumo" ? D.comportamento || D.motorOcioso || D.permanencia || D.conectividade || D.cameras : D[a.tem]; });
+  // Apresentação guardada (02/12/2026): o código fica, a aba não aparece para ninguém. Para voltar, APRESENTACAO_LIGADA = true.
+  ].filter(function (a) { return a.tem === "apresentacao" ? APRESENTACAO_LIGADA && !!window.painelAp : a.tem === "resumo" ? D.comportamento || D.motorOcioso || D.permanencia || D.conectividade || D.cameras : D[a.tem]; });
   var filtro = "Todos";
   var ordem = {};
 
