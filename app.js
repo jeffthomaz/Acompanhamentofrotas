@@ -1779,9 +1779,11 @@ window.iniciarPainel = function (D) {
       for (var k = 1; k <= 34; k++) {
         var u = UOS[Math.floor(rnd() * UOS.length)], km = Math.round(350 + rnd() * 3600);
         var oc = Math.max(0, Math.round(km / 100 * u[1] * (0.35 + rnd() * 1.5)));
-        cols.push({ nome: "Colaborador " + (k < 10 ? "0" : "") + k, uo: u[0], km: km, oc: oc });
+        // ociosidade da frota leve (horas com motor ligado e horas paradas ligadas), também fictícia
+        var lig = Math.round(km / (22 + rnd() * 18) * 10) / 10, ocio = Math.round(lig * (0.04 + rnd() * rnd() * 0.32) * 10) / 10;
+        cols.push({ nome: "Colaborador " + (k < 10 ? "0" : "") + k, uo: u[0], km: km, oc: oc, lig: lig, ocio: ocio });
       }
-      I = { periodo: "01/11/2026 a 30/11/2026", meta: 5, colaboradores: cols };
+      I = { periodo: "01/11/2026 a 30/11/2026", meta: 5, metaOcio: 15, colaboradores: cols };
     }
     var meta = I.meta || 5, todos = I.colaboradores || [];
     var uos = unicos(todos.map(function (c) { return c.uo; }));
@@ -1837,7 +1839,33 @@ window.iniciarPainel = function (D) {
     var topP = porUo.slice().sort(function (a, b) { return a.i - b.i; }).slice(0, 3).map(function (x) { return { nome: x.uo.toLowerCase(), sub: x.n + " colaboradores", i: x.i, oc: x.oc, km: x.km }; });
     var podios = '<div class="ind-pods">' + podio("Pódio dos colaboradores", "Os 3 com menos ocorrências a cada 100 km" + (indUo ? " na UO escolhida" : "") + " (mínimo de " + num(KM_MIN, 0) + " km rodados).", topC) +
       podio("Pódio dos processos", "As 3 UOs com menos ocorrências a cada 100 km.", topP).replace('class="cap">' , 'class="cap">').replace(/<b>([^<]*)<\/b>/g, '<b class="cap">$1</b>') + "</div>";
-    return aviso + filtros + kpis + podios + '<div class="ind-g">' + uoH + rank + "</div>";
+    // ---- Ociosidade da frota leve (02/12/2026): % do tempo com motor ligado em que o veículo ficou parado. Meta 15%.
+    var metaO = I.metaOcio || 15, Lo = L.filter(function (c) { return c.lig; }), pc = function (o, l) { return l ? o / l * 100 : 0; };
+    var ligT = sum(Lo, function (c) { return c.lig; }), ocT2 = sum(Lo, function (c) { return c.ocio; }), pT = pc(ocT2, ligT);
+    var acO = Lo.filter(function (c) { return pc(c.ocio, c.lig) > metaO; }).length;
+    var kpO = '<div class="ind-kpis">' + kp(num(ligT, 0) + " h", "com motor ligado", num(Lo.length, 0) + " colaboradores") + kp(num(ocT2, 0) + " h", "paradas com motor ligado", "R$ " + num(ocT2 * 0.66 * 4, 0) + " estimados em etanol") +
+      kp(num(pT, 1) + "%", "de ociosidade", "média " + (indUo ? "da UO" : "geral") + " · meta " + num(metaO, 0) + "%", pT > metaO ? "ruim" : "bom") +
+      kp(num(acO, 0), plural(acO, "colaborador acima da meta", "colaboradores acima da meta"), Lo.length ? num(acO / Lo.length * 100, 0) + "% dos colaboradores" : "", acO ? "ruim" : "bom") + "</div>";
+    var uoO = uos.map(function (u) { var cs = todos.filter(function (c) { return c.uo === u && c.lig; }), l = sum(cs, function (c) { return c.lig; }), o = sum(cs, function (c) { return c.ocio; }); return { uo: u, l: l, o: o, n: cs.length, p: pc(o, l) }; })
+      .sort(function (a, b) { return b.p - a.p; });
+    var mxO = Math.max.apply(null, [metaO * 1.3].concat(uoO.map(function (x) { return x.p; })));
+    var uoOH = '<section class="card ind-uo"><h3>Ociosidade por unidade organizacional</h3><p class="cs">% do tempo de motor ligado em que o veículo ficou parado. A linha é a meta (' + num(metaO, 0) + "%). Clique numa UO para filtrar.</p><ul>" +
+      uoO.map(function (x) {
+        return '<li><button type="button" data-ind-uo="' + esc(indUo === x.uo ? "" : x.uo) + '" class="' + (indUo === x.uo ? "on" : "") + '" aria-pressed="' + (indUo === x.uo) + '"><span class="n cap">' + esc(x.uo.toLowerCase()) + '</span><span class="tr"><i class="' + (x.p > metaO ? "ruim" : "bom") + '" style="width:' + (x.p / mxO * 100).toFixed(1) + '%"></i><u style="left:' + (metaO / mxO * 100).toFixed(1) + '%"></u></span>' +
+          '<b class="' + (x.p > metaO ? "ruim" : "") + '">' + num(x.p, 1) + "%</b><small>" + num(x.o, 0) + " h ociosas de " + num(x.l, 0) + " h · " + x.n + " colab.</small></button></li>";
+      }).join("") + "</ul></section>";
+    var rkO = Lo.map(function (c) { return { c: c, p: pc(c.ocio, c.lig) }; }).sort(function (a, b) { return b.p - a.p || b.c.ocio - a.c.ocio; });
+    var mxR = Math.max.apply(null, [metaO * 1.3].concat(rkO.map(function (x) { return x.p; })));
+    var rankO = '<section class="card ind-rank"><h3>Ociosidade por colaborador</h3><p class="cs">Do maior para o menor % de motor ligado parado. Vermelho: acima da meta de ' + num(metaO, 0) + "%.</p>" +
+      '<div class="ind-tab"><table><thead><tr><th>#</th><th>Colaborador</th><th>UO</th><th>Motor ligado</th><th>Ocioso</th><th>% ocioso</th><th>vs. média</th></tr></thead><tbody>' +
+      rkO.map(function (x, n) {
+        var dif = pT ? (x.p - pT) / pT * 100 : 0, r = x.p > metaO;
+        return "<tr" + (r ? ' class="ruim"' : "") + "><td>" + (n + 1) + "º</td><td><b>" + esc(x.c.nome) + '</b></td><td class="cap">' + esc(x.c.uo.toLowerCase()) + "</td><td>" + num(x.c.lig, 1) + " h</td><td>" + num(x.c.ocio, 1) + " h</td>" +
+          '<td class="ind-bar"><span><i style="width:' + (x.p / mxR * 100).toFixed(1) + '%"></i><u style="left:' + (metaO / mxR * 100).toFixed(1) + '%"></u></span><b>' + num(x.p, 1) + "%</b></td>" +
+          '<td class="' + (dif > 0 ? "sobe" : "cai") + '">' + (Math.abs(dif) < 0.5 ? "na média" : (dif > 0 ? "+" : "−") + num(Math.abs(dif), 0) + "%") + "</td></tr>";
+      }).join("") + "</tbody></table></div></section>";
+    var secO = '<h2 class="ind-sec">Ociosidade da frota leve</h2>' + kpO + '<div class="ind-g">' + uoOH + rankO + "</div>";
+    return aviso + filtros + '<h2 class="ind-sec">Ocorrências por km rodado</h2>' + kpis + podios + '<div class="ind-g">' + uoH + rank + "</div>" + secO;
   }
   function abaApresentacao() {
     // Dados reais do Comportamental (desde 19/11/2026). Acidentes do topo da pirâmide ainda não têm fonte: "a informar".
