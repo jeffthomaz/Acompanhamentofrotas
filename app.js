@@ -1809,7 +1809,13 @@ window.iniciarPainel = function (D) {
     var idx = function (n, km) { return km ? n / km * POR : 0; };
     var kmT = sum(L, function (x) { return x.km; }), ocT = sum(L, function (x) { return x.oc; }), med = idx(ocT, kmT);
     var Lr = L.filter(function (x) { return x.km >= KM_MIN; });
-    var acima = Lr.filter(function (x) { return idx(x.oc, x.km) > med; }).length;
+    // Índice ajustado pelos km (03/12/2026): quem rodou pouco não ganha nem perde por acaso. Soma-se a cada frota uma "rodagem
+    // de referência" (K0 = km mediano das frotas do filtro) com a média do filtro: ajust = (ocorr + média × K0/1000) ÷ (km + K0) × 1000.
+    // Com muitos km, o ajustado fica perto do índice real; com poucos, fica perto da média.
+    var kmsO = Lr.map(function (x) { return x.km; }).sort(function (a, b) { return a - b; });
+    var K0 = kmsO.length ? kmsO[Math.floor(kmsO.length / 2)] : 0;
+    var aj = function (n, km, k0) { k0 = k0 === undefined ? K0 : k0; return km + k0 ? (n + med * k0 / POR) / (km + k0) * POR : 0; };
+    var acima = Lr.filter(function (x) { return aj(x.oc, x.km) > med; }).length;
     var filtros = '<div class="filtros"><label>Mês<select id="ind-mes">' + '<option value="">' + (meses.length ? nomeMes(meses[0]) + " a " + nomeMes(meses[meses.length - 1]) : "Todos") + "</option>" +
       meses.map(function (m) { return '<option value="' + m + '"' + (m === indMes ? " selected" : "") + ">" + nomeMes(m) + "</option>"; }).join("") + "</select></label>" +
       '<label>Processo<select data-fil="processo" id="in-processo">' + opcoes(procs, fil_.processo, "Todos os processos") + "</select></label>" + hI.html +
@@ -1822,6 +1828,8 @@ window.iniciarPainel = function (D) {
     // por processo
     var porP = unicos(L.map(function (x) { return x.proc; })).map(function (p) { var cs = L.filter(function (x) { return x.proc === p; }), km = sum(cs, function (x) { return x.km; }), n = sum(cs, function (x) { return x.oc; }); return { p: p, km: km, oc: n, n: cs.length, i: idx(n, km) }; })
       .filter(function (x) { return x.km > 0; }).sort(function (a, b) { return b.i - a.i; });
+    var kmsP = porP.map(function (x) { return x.km; }).sort(function (a, b) { return a - b; }), K0p = kmsP.length ? kmsP[Math.floor(kmsP.length / 2)] : 0;
+    porP.forEach(function (x) { x.a = aj(x.oc, x.km, K0p); });
     var mxP = Math.max.apply(null, [med * 1.3 || 1].concat(porP.map(function (x) { return x.i; })));
     var procH = '<section class="card ind-uo"><h3>Por processo</h3><p class="cs">Ocorrências a cada 1.000 km. A linha é a média (' + num(med, 1) + "). Clique para filtrar.</p><ul>" +
       porP.map(function (x) {
@@ -1830,17 +1838,18 @@ window.iniciarPainel = function (D) {
           '<b class="' + (x.i > med ? "ruim" : "") + '">' + num(x.i, 1) + "</b><small>" + num(x.oc, 0) + " ocorr. · " + num(x.km, 0) + " km · " + x.n + " frotas</small></button></li>";
       }).join("") + "</ul></section>";
     // ranking de frotas
-    var rk = Lr.map(function (x) { return { x: x, i: idx(x.oc, x.km) }; });
-    rk.sort(indOrd === "km" ? function (a, b) { return b.x.km - a.x.km; } : indOrd === "oc" ? function (a, b) { return b.x.oc - a.x.oc; } : function (a, b) { return b.i - a.i || b.x.oc - a.x.oc; });
+    var rk = Lr.map(function (x) { return { x: x, i: idx(x.oc, x.km), a: aj(x.oc, x.km) }; });
+    rk.sort(indOrd === "km" ? function (a, b) { return b.x.km - a.x.km; } : indOrd === "oc" ? function (a, b) { return b.x.oc - a.x.oc; } : indOrd === "real" ? function (a, b) { return b.i - a.i; } : function (a, b) { return b.a - a.a || b.x.oc - a.x.oc; });
     var mxI = Math.max.apply(null, [med * 1.3 || 1].concat(rk.map(function (y) { return y.i; })));
     var th = function (k, t) { return '<th><button type="button" data-ind-ord="' + k + '" class="' + (indOrd === k ? "on" : "") + '">' + t + (indOrd === k ? " ↓" : "") + "</button></th>"; };
     var fora = L.length - Lr.length;
-    var rank = '<section class="card ind-rank"><h3>Ranking por frota</h3><p class="cs">Do maior para o menor índice. Vermelho: acima da média do filtro. Só frotas com ' + num(KM_MIN, 0) + " km ou mais" + (fora ? " (" + fora + " " + plural(fora, "frota ficou", "frotas ficaram") + " de fora)" : "") + ".</p>" +
-      '<div class="ind-tab"><table><thead><tr><th>#</th><th>Frota</th><th>Processo</th>' + th("km", "Km rodados") + th("oc", "Ocorrências") + th("ind", "A cada 1.000 km") + "<th>vs. média</th></tr></thead><tbody>" +
+    var mxA = Math.max.apply(null, [med * 1.3 || 1].concat(rk.map(function (y) { return y.a; })));
+    var rank = '<section class="card ind-rank"><h3>Ranking por frota</h3><p class="cs">Ordenado pelo <b>índice ajustado pelos km</b>: o real (ocorrências a cada 1.000 km) puxado para a média quando a frota rodou pouco, para quem roda pouco não sair na frente por acaso (referência: ' + num(K0, 0) + " km, o km mediano das frotas). Vermelho: acima da média. Só frotas com " + num(KM_MIN, 0) + " km ou mais" + (fora ? " (" + fora + " " + plural(fora, "frota ficou", "frotas ficaram") + " de fora)" : "") + ".</p>" +
+      '<div class="ind-tab"><table><thead><tr><th>#</th><th>Frota</th><th>Processo</th>' + th("km", "Km rodados") + th("oc", "Ocorrências") + th("real", "Real") + th("ind", "Ajustado") + "<th>vs. média</th></tr></thead><tbody>" +
       rk.map(function (y, n) {
-        var dif = med ? (y.i - med) / med * 100 : 0, r = y.i > med;
-        return "<tr" + (r ? ' class="ruim"' : "") + "><td>" + (n + 1) + "º</td><td><b>" + esc(y.x.f) + '</b></td><td class="cap">' + esc(y.x.proc.toLowerCase()) + "</td><td>" + num(y.x.km, 0) + "</td><td>" + num(y.x.oc, 0) + "</td>" +
-          '<td class="ind-bar"><span><i style="width:' + (y.i / mxI * 100).toFixed(1) + '%"></i><u style="left:' + (med / mxI * 100).toFixed(1) + '%"></u></span><b>' + num(y.i, 1) + "</b></td>" +
+        var dif = med ? (y.a - med) / med * 100 : 0, r = y.a > med;
+        return "<tr" + (r ? ' class="ruim"' : "") + "><td>" + (n + 1) + "º</td><td><b>" + esc(y.x.f) + '</b></td><td class="cap">' + esc(y.x.proc.toLowerCase()) + "</td><td>" + num(y.x.km, 0) + "</td><td>" + num(y.x.oc, 0) + "</td><td>" + num(y.i, 1) + "</td>" +
+          '<td class="ind-bar"><span><i style="width:' + (y.a / mxA * 100).toFixed(1) + '%"></i><u style="left:' + (med / mxA * 100).toFixed(1) + '%"></u></span><b>' + num(y.a, 1) + "</b></td>" +
           '<td class="' + (dif > 0 ? "sobe" : "cai") + '">' + (Math.abs(dif) < 0.5 ? "na média" : (dif > 0 ? "+" : "−") + num(Math.abs(dif), 0) + "%") + "</td></tr>";
       }).join("") + "</tbody></table></div></section>";
     // pódios (menor índice)
@@ -1849,13 +1858,14 @@ window.iniciarPainel = function (D) {
       return '<section class="card ind-pod"><h3>' + tit + '</h3><p class="cs">' + sub + '</p><div class="ind-pod-g">' + ord.map(function (k) {
         var x = itens[k]; if (!x) return '<div class="ind-pod-c vazio"></div>';
         return '<div class="ind-pod-c ' + cls[k] + '"><span class="ind-med" aria-hidden="true">' + (k + 1) + "º</span><b" + (x.cap ? ' class="cap"' : "") + ">" + esc(x.nome) + '</b><span class="cap">' + esc(x.sub) + "</span>" +
-          "<strong>" + num(x.i, 1) + "</strong><small>a cada 1.000 km</small><small>" + num(x.oc, 0) + " ocorr. · " + num(x.km, 0) + " km</small>" +
+          "<strong>" + num(x.a, 1) + "</strong><small>índice ajustado · real " + num(x.i, 1) + "</small><small>" + num(x.oc, 0) + " ocorr. · " + num(x.km, 0) + " km</small>" +
           '<div class="ind-deg" style="height:' + [5.2, 3.8, 2.8][k] + 'rem"><span>' + (k + 1) + "</span></div></div>";
       }).join("") + "</div></section>";
     };
-    var topF = Lr.map(function (x) { return { nome: "Frota " + x.f, sub: x.proc.toLowerCase(), i: idx(x.oc, x.km), oc: x.oc, km: x.km }; }).sort(function (a, b) { return a.i - b.i || b.km - a.km; }).slice(0, 3);
-    var topP = porP.filter(function (x) { return x.km >= KM_MIN * 5; }).slice().sort(function (a, b) { return a.i - b.i; }).slice(0, 3).map(function (x) { return { nome: x.p.toLowerCase(), cap: 1, sub: x.n + " " + plural(x.n, "frota", "frotas"), i: x.i, oc: x.oc, km: x.km }; });
-    var podios = '<div class="ind-pods">' + podio("Pódio das frotas", "As 3 com menos ocorrências a cada 1.000 km (mínimo de " + num(KM_MIN, 0) + " km).", topF) + podio("Pódio dos processos", "Os 3 com menos ocorrências a cada 1.000 km.", topP) + "</div>";
+    var topF = Lr.map(function (x) { return { nome: "Frota " + x.f, sub: x.proc.toLowerCase(), i: idx(x.oc, x.km), a: aj(x.oc, x.km), oc: x.oc, km: x.km }; }).sort(function (a, b) { return a.a - b.a || b.km - a.km; }).slice(0, 3);
+    var topP = porP.slice().sort(function (a, b) { return a.a - b.a; }).slice(0, 3).map(function (x) { return { nome: x.p.toLowerCase(), cap: 1, sub: x.n + " " + plural(x.n, "frota", "frotas"), i: x.i, a: x.a, oc: x.oc, km: x.km }; });
+    var podios = '<div class="ind-pods">' + podio("Pódio das frotas", "Menor índice ajustado pelos km: conta os eventos e quanto a frota rodou, então quem roda pouco não sai na frente por acaso.", topF) +
+      podio("Pódio dos processos", "Menor índice ajustado pelos km de cada processo.", topP) + "</div>";
     // ---- ociosidade da frota leve: parado ligado ÷ ignição
     var metaO = (D.motorOcioso || {}).metaPct || 15, Lo = L.filter(function (x) { return leve[x.f] && x.ig > 0; }), pc = function (o, l) { return l ? o / l * 100 : 0; };
     var igT = sum(Lo, function (x) { return x.ig; }), plT = sum(Lo, function (x) { return x.pl; }), pT = pc(plT, igT);
