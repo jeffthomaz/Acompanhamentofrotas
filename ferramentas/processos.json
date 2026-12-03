@@ -1,5 +1,5 @@
 {
-  "_comentario": "De-para de processos aplicado em todas as abas antes de gerar o acesso. Chave = nome na fonte, valor = nome no painel.",
+  "_comentario": "De-para de processos aplicado em todas as abas antes de gerar o acesso. Chave = nome na fonte, valor = nome no painel. CONTROLE DE FROTAS = FACILITIES (mesmo processo, 03/12/2026).",
   "CTT": "COLHEITA",
   "CTT E MECANIZAÇÃO": "COLHEITA",
   "COLHEITA": "COLHEITA",
@@ -10,5 +10,6 @@
   "SEGURANÇA DO TRABALHO": "SESMT",
   "HERBICIDA": "PULVERIZADORES",
   "PULVERIZADOR": "PULVERIZADORES",
-  "SEM PROCESSO": "SEM PROCESSO"
+  "SEM PROCESSO": "SEM PROCESSO",
+  "CONTROLE DE FROTAS": "FACILITIES"
 }
