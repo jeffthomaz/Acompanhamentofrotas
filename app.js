@@ -1860,10 +1860,18 @@ window.iniciarPainel = function (D) {
         return '<div class="ind-pod-c ' + cls[k] + '"><span class="ind-med" aria-hidden="true">' + (k + 1) + "º</span><b" + (x.cap ? ' class="cap"' : "") + ">" + esc(x.nome) + '</b><span class="cap">' + esc(x.sub) + "</span>" +
           "<strong>" + num(x.a, 1) + "</strong><small>índice ajustado · real " + num(x.i, 1) + "</small><small>" + num(x.oc, 0) + " ocorr. · " + num(x.km, 0) + " km</small>" +
           '<div class="ind-deg" style="height:' + [5.2, 3.8, 2.8][k] + 'rem"><span>' + (k + 1) + "</span></div></div>";
-      }).join("") + "</div></section>";
+      }).join("") + "</div>" +
+        // 4º ao 10º embaixo do pódio, no estilo do Top 5 dos cards do Comportamental (03/12/2026)
+        (itens.length > 3 ? (function () {
+          var mx = Math.max.apply(null, itens.slice(0, 10).map(function (x) { return x.a; })) || 1;
+          return '<div class="ktop ind-rest"><h4>Do 4º ao ' + Math.min(itens.length, 10) + "º</h4><ol>" + itens.slice(3, 10).map(function (x, n) {
+            return '<li><div class="l1"><span>' + (n + 4) + "º <b" + (x.cap ? ' class="cap"' : "") + ">" + esc(x.nome) + "</b></span><b>" + num(x.a, 1) + " <small>real " + num(x.i, 1) + "</small></b></div>" +
+              '<span class="pr"><span class="cap">' + esc(x.sub) + "</span> · " + num(x.oc, 0) + " ocorr. · " + num(x.km, 0) + ' km</span><div class="bb"><i style="width:' + (x.a / mx * 100).toFixed(1) + '%"></i></div></li>';
+          }).join("") + "</ol></div>";
+        })() : "") + "</section>";
     };
-    var topF = Lr.map(function (x) { return { nome: "Frota " + x.f, sub: x.proc.toLowerCase(), i: idx(x.oc, x.km), a: aj(x.oc, x.km), oc: x.oc, km: x.km }; }).sort(function (a, b) { return a.a - b.a || b.km - a.km; }).slice(0, 3);
-    var topP = porP.slice().sort(function (a, b) { return a.a - b.a; }).slice(0, 3).map(function (x) { return { nome: x.p.toLowerCase(), cap: 1, sub: x.n + " " + plural(x.n, "frota", "frotas"), i: x.i, a: x.a, oc: x.oc, km: x.km }; });
+    var topF = Lr.map(function (x) { return { nome: "Frota " + x.f, sub: x.proc.toLowerCase(), i: idx(x.oc, x.km), a: aj(x.oc, x.km), oc: x.oc, km: x.km }; }).sort(function (a, b) { return a.a - b.a || b.km - a.km; }).slice(0, 10);
+    var topP = porP.slice().sort(function (a, b) { return a.a - b.a; }).slice(0, 10).map(function (x) { return { nome: x.p.toLowerCase(), cap: 1, sub: x.n + " " + plural(x.n, "frota", "frotas"), i: x.i, a: x.a, oc: x.oc, km: x.km }; });
     var podios = '<div class="ind-pods">' + podio("Pódio das frotas", "Menor índice ajustado pelos km: conta os eventos e quanto a frota rodou, então quem roda pouco não sai na frente por acaso.", topF) +
       podio("Pódio dos processos", "Menor índice ajustado pelos km de cada processo.", topP) + "</div>";
     // ---- ociosidade da frota leve: parado ligado ÷ ignição
