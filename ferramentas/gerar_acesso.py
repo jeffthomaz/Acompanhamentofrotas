@@ -22,7 +22,7 @@ Nada em acesso.js revela senhas, nomes de usuário ou dados sem a senha certa:
 - cada usuário recebe essa chave trancada com uma chave derivada da senha (PBKDF2-SHA256);
 - o usuário aparece só como hash, para a lista de nomes não ficar exposta.
 """
-import base64, hashlib, json, os, sys, unicodedata
+import base64, hashlib, json, os, re, sys, unicodedata
 from datetime import datetime
 
 import openpyxl
@@ -116,6 +116,10 @@ def recorte(D, procs):
         P["eventos"] = [e for e in P["eventos"] if e[0] in P["veiculos"]]
         if not P["eventos"]:
             d.pop("permanencia")
+    if "kmFrotas" in d:  # só as frotas que o grupo enxerga
+        vis_k = set((d.get("comportamento") or {}).get("frotas", {})) | set((d.get("permanencia") or {}).get("veiculos", {})) | \
+            {v["id"] for v in (d.get("motorOcioso") or {}).get("veiculos", [])} | set((d.get("conectividade") or {}).get("frotas", {}))
+        d["kmFrotas"] = {f: v for f, v in d["kmFrotas"].items() if f in vis_k}
     if "ativas" in d:  # só as frotas que o grupo enxerga
         vis = set((d.get("comportamento") or {}).get("frotas", {})) | set((d.get("permanencia") or {}).get("veiculos", {})) | \
             {v["id"] for v in (d.get("motorOcioso") or {}).get("veiculos", [])} | set((d.get("conectividade") or {}).get("frotas", {}))
@@ -501,6 +505,8 @@ def remover_excluidas(D, caminho=None):
         K["pendencias"] = [p for p in K.get("pendencias", []) if not sai(p["f"])]
     if "cameras" in D:
         D["cameras"]["lista"] = [x for x in D["cameras"]["lista"] if not sai(x["f"])]
+    if "kmFrotas" in D:
+        D["kmFrotas"] = {f: v for f, v in D["kmFrotas"].items() if not sai(f)}
 
 
 def remover_locais(D):
@@ -547,8 +553,29 @@ def remover_inativas(D):
     K["pendencias"] = [p for p in K.get("pendencias", []) if not sai(p["f"])]
 
 
+def km_frotas(D, fonte):
+    """Km por frota e mês do Boletim do Veículo (base/km_veiculos.json, ao lado do dados-fonte), para a aba Indicadores (03/12/2026).
+    D["kmFrotas"] = {frota: {"YYYY-MM": [km, horas ignição, horas parado ligado]}}."""
+    cam = os.path.join(os.path.dirname(os.path.abspath(fonte)), "km_veiculos.json")
+    if not os.path.exists(cam):
+        return
+    V = json.load(open(cam, encoding="utf-8"))["veiculos"]
+    # O prefixo do boletim às vezes vem com sufixo ("40688 - NOVO", "30013 - Inativo"): junta tudo no número da frota.
+    K = {}
+    for f, v in V.items():
+        m0 = re.match(r"\s*([^\s-]+)", str(f))
+        if not m0:
+            continue
+        k = norm(m0.group(1)).upper()
+        for m, z in v["meses"].items():
+            a = K.setdefault(k, {}).setdefault(m, [0.0, 0.0, 0.0])
+            a[0] = round(a[0] + z["km"], 1); a[1] = round(a[1] + z["ign"], 1); a[2] = round(a[2] + z["pl"], 1)
+    D["kmFrotas"] = K
+
+
 def preparar(fonte):
     D = json.load(open(fonte, encoding="utf-8"))
+    km_frotas(D, fonte)
     unificar_processos(D)
     aplicar_de_para(D)
     aplicar_processos_informados(D)

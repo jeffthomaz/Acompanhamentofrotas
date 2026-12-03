@@ -1768,8 +1768,121 @@ window.iniciarPainel = function (D) {
   }
   // ---------- Aba Indicadores (02/12/2026): ocorrências por km rodado de cada colaborador. Só para quem tem o flag "in". ----------
   // Aguardando a base de km por colaborador (vai ser casada com as ocorrências de cada um).
-  var indUo = "", indOrd = "ind"; // estado da aba Indicadores (UO escolhida e ordem do ranking)
-  function abaIndicadores() {
+  var indUo = "", indOrd = "ind", indMes = "", indOrdO = "p"; // estado da aba Indicadores
+  function abaIndicadores() { return D.kmFrotas ? abaIndicadoresFrota() : abaIndicadoresFic(); }
+
+  // ---------- Indicadores REAIS por frota (03/12/2026) ----------
+  // Km do Boletim do Veículo (D.kmFrotas, por mês) × ocorrências do Comportamental, sem fadiga e bocejo.
+  // Índice = ocorrências a cada 1.000 km. Ociosidade da frota leve = parado ligado ÷ ignição (Boletim do Veículo).
+  function abaIndicadoresFrota() {
+    var K = D.kmFrotas, C = D.comportamento || { frotas: {}, ev: [], tipos: [] }, T = C.tipos || [];
+    var meses = unicos([].concat.apply([], Object.keys(K).map(function (f) { return Object.keys(K[f]); }))).sort();
+    if (indMes && meses.indexOf(indMes) < 0) indMes = "";
+    var MESN = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+    var nomeMes = function (m) { return MESN[+m.slice(5, 7) - 1] + "/" + m.slice(2, 4); };
+    var selM = indMes ? [indMes] : meses, mSet = {}; selM.forEach(function (m) { mSet[m] = 1; });
+    // cadastro de cada frota (processo e hierarquia): Comportamental, depois Motor ocioso, Permanência e Conectividade
+    var reg = {};
+    [((D.conectividade || {}).frotas || {}), ((D.permanencia || {}).veiculos || {})].forEach(function (x) { Object.keys(x).forEach(function (f) { reg[f] = x[f]; }); });
+    ((D.motorOcioso || {}).veiculos || []).forEach(function (v) { reg[v.id] = v; });
+    Object.keys(C.frotas || {}).forEach(function (f) { reg[f] = C.frotas[f]; });
+    var leve = {}; ((D.motorOcioso || {}).veiculos || []).forEach(function (v) { leve[v.id] = 1; });
+    // ocorrências por frota no(s) mês(es), sem fadiga e bocejo
+    var ini = C.inicio ? new Date(C.inicio + "T12:00:00") : null, oc = {};
+    (C.ev || []).forEach(function (e) {
+      var t = T[e[1]] || {}, g = t.grupo || t.id; if (g === "fadiga" || !ini) return;
+      var d = new Date(ini.getTime() + e[0] * 864e5), m = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2);
+      if (mSet[m]) oc[e[2]] = (oc[e[2]] || 0) + e[3];
+    });
+    var base = Object.keys(K).map(function (f) {
+      var km = 0, ig = 0, pl = 0; selM.forEach(function (m) { var z = K[f][m]; if (z) { km += z[0]; ig += z[1]; pl += z[2]; } });
+      var r = reg[f] || {}; return { f: f, r: r, proc: r.processo || "SEM PROCESSO", km: km, ig: ig, pl: pl, oc: oc[f] || 0 };
+      // só frotas monitoradas por câmera (estão no Comportamental); as outras não têm como ter ocorrência
+    }).filter(function (x) { return (x.km > 0 || x.oc > 0) && (C.frotas || {})[x.f]; });
+    // filtros: processo + hierarquia (interligados, os mesmos das outras abas)
+    var okB = hierBase(base.map(function (x) { return x.r; }));
+    var procs = unicos(base.filter(function (x) { return okB(x.r); }).map(function (x) { return x.proc; }));
+    if (fil_.processo && procs.indexOf(fil_.processo) < 0) fil_.processo = "";
+    var hI = hier(base.filter(function (x) { return noProc(x.proc); }), function (x) { return x.r; }, "in");
+    var L = hI.itens;
+    var KM_MIN = indMes ? 200 : 1000, POR = 1000;
+    var idx = function (n, km) { return km ? n / km * POR : 0; };
+    var kmT = sum(L, function (x) { return x.km; }), ocT = sum(L, function (x) { return x.oc; }), med = idx(ocT, kmT);
+    var Lr = L.filter(function (x) { return x.km >= KM_MIN; });
+    var acima = Lr.filter(function (x) { return idx(x.oc, x.km) > med; }).length;
+    var filtros = '<div class="filtros"><label>Mês<select id="ind-mes">' + '<option value="">' + (meses.length ? nomeMes(meses[0]) + " a " + nomeMes(meses[meses.length - 1]) : "Todos") + "</option>" +
+      meses.map(function (m) { return '<option value="' + m + '"' + (m === indMes ? " selected" : "") + ">" + nomeMes(m) + "</option>"; }).join("") + "</select></label>" +
+      '<label>Processo<select data-fil="processo" id="in-processo">' + opcoes(procs, fil_.processo, "Todos os processos") + "</select></label>" + hI.html +
+      (fil_.processo || hierAtiva() || indMes ? '<button type="button" class="limpar" data-limpar="1" data-ind-mes-limpa="1">Limpar filtros</button>' : "") + ativosHtml() + "</div>" +
+      '<p class="ind-per">Km: Boletim do Veículo · ocorrências: Comportamental, <b>sem fadiga e bocejo</b> · índice = ocorrências ÷ km × 1.000</p>';
+    var kp = function (v, r, sub, cls) { return '<div class="ind-kpi' + (cls ? " " + cls : "") + '"><strong>' + v + "</strong><span>" + r + "</span>" + (sub ? "<small>" + sub + "</small>" : "") + "</div>"; };
+    var kpis = '<div class="ind-kpis">' + kp(num(kmT, 0) + " km", "rodados", num(L.filter(function (x) { return x.km; }).length, 0) + " frotas") + kp(num(ocT, 0), "ocorrências", "sem fadiga e bocejo") +
+      kp(num(med, 1), "ocorrências a cada 1.000 km", "média do filtro") +
+      kp(num(acima, 0), plural(acima, "frota acima da média", "frotas acima da média"), "de " + num(Lr.length, 0) + " com " + num(KM_MIN, 0) + " km ou mais", acima ? "ruim" : "bom") + "</div>";
+    // por processo
+    var porP = unicos(L.map(function (x) { return x.proc; })).map(function (p) { var cs = L.filter(function (x) { return x.proc === p; }), km = sum(cs, function (x) { return x.km; }), n = sum(cs, function (x) { return x.oc; }); return { p: p, km: km, oc: n, n: cs.length, i: idx(n, km) }; })
+      .filter(function (x) { return x.km > 0; }).sort(function (a, b) { return b.i - a.i; });
+    var mxP = Math.max.apply(null, [med * 1.3 || 1].concat(porP.map(function (x) { return x.i; })));
+    var procH = '<section class="card ind-uo"><h3>Por processo</h3><p class="cs">Ocorrências a cada 1.000 km. A linha é a média (' + num(med, 1) + "). Clique para filtrar.</p><ul>" +
+      porP.map(function (x) {
+        var on = fil_.processo === x.p;
+        return '<li><button type="button" data-ind-proc="' + esc(on ? "" : x.p) + '" class="' + (on ? "on" : "") + '" aria-pressed="' + on + '"><span class="n cap">' + esc(x.p.toLowerCase()) + '</span><span class="tr"><i class="' + (x.i > med ? "ruim" : "bom") + '" style="width:' + (x.i / mxP * 100).toFixed(1) + '%"></i><u style="left:' + (med / mxP * 100).toFixed(1) + '%"></u></span>' +
+          '<b class="' + (x.i > med ? "ruim" : "") + '">' + num(x.i, 1) + "</b><small>" + num(x.oc, 0) + " ocorr. · " + num(x.km, 0) + " km · " + x.n + " frotas</small></button></li>";
+      }).join("") + "</ul></section>";
+    // ranking de frotas
+    var rk = Lr.map(function (x) { return { x: x, i: idx(x.oc, x.km) }; });
+    rk.sort(indOrd === "km" ? function (a, b) { return b.x.km - a.x.km; } : indOrd === "oc" ? function (a, b) { return b.x.oc - a.x.oc; } : function (a, b) { return b.i - a.i || b.x.oc - a.x.oc; });
+    var mxI = Math.max.apply(null, [med * 1.3 || 1].concat(rk.map(function (y) { return y.i; })));
+    var th = function (k, t) { return '<th><button type="button" data-ind-ord="' + k + '" class="' + (indOrd === k ? "on" : "") + '">' + t + (indOrd === k ? " ↓" : "") + "</button></th>"; };
+    var fora = L.length - Lr.length;
+    var rank = '<section class="card ind-rank"><h3>Ranking por frota</h3><p class="cs">Do maior para o menor índice. Vermelho: acima da média do filtro. Só frotas com ' + num(KM_MIN, 0) + " km ou mais" + (fora ? " (" + fora + " " + plural(fora, "frota ficou", "frotas ficaram") + " de fora)" : "") + ".</p>" +
+      '<div class="ind-tab"><table><thead><tr><th>#</th><th>Frota</th><th>Processo</th>' + th("km", "Km rodados") + th("oc", "Ocorrências") + th("ind", "A cada 1.000 km") + "<th>vs. média</th></tr></thead><tbody>" +
+      rk.map(function (y, n) {
+        var dif = med ? (y.i - med) / med * 100 : 0, r = y.i > med;
+        return "<tr" + (r ? ' class="ruim"' : "") + "><td>" + (n + 1) + "º</td><td><b>" + esc(y.x.f) + '</b></td><td class="cap">' + esc(y.x.proc.toLowerCase()) + "</td><td>" + num(y.x.km, 0) + "</td><td>" + num(y.x.oc, 0) + "</td>" +
+          '<td class="ind-bar"><span><i style="width:' + (y.i / mxI * 100).toFixed(1) + '%"></i><u style="left:' + (med / mxI * 100).toFixed(1) + '%"></u></span><b>' + num(y.i, 1) + "</b></td>" +
+          '<td class="' + (dif > 0 ? "sobe" : "cai") + '">' + (Math.abs(dif) < 0.5 ? "na média" : (dif > 0 ? "+" : "−") + num(Math.abs(dif), 0) + "%") + "</td></tr>";
+      }).join("") + "</tbody></table></div></section>";
+    // pódios (menor índice)
+    var podio = function (tit, sub, itens) {
+      var ord = [1, 0, 2], cls = ["p1", "p2", "p3"];
+      return '<section class="card ind-pod"><h3>' + tit + '</h3><p class="cs">' + sub + '</p><div class="ind-pod-g">' + ord.map(function (k) {
+        var x = itens[k]; if (!x) return '<div class="ind-pod-c vazio"></div>';
+        return '<div class="ind-pod-c ' + cls[k] + '"><span class="ind-med" aria-hidden="true">' + (k + 1) + "º</span><b" + (x.cap ? ' class="cap"' : "") + ">" + esc(x.nome) + '</b><span class="cap">' + esc(x.sub) + "</span>" +
+          "<strong>" + num(x.i, 1) + "</strong><small>a cada 1.000 km</small><small>" + num(x.oc, 0) + " ocorr. · " + num(x.km, 0) + " km</small>" +
+          '<div class="ind-deg" style="height:' + [5.2, 3.8, 2.8][k] + 'rem"><span>' + (k + 1) + "</span></div></div>";
+      }).join("") + "</div></section>";
+    };
+    var topF = Lr.map(function (x) { return { nome: "Frota " + x.f, sub: x.proc.toLowerCase(), i: idx(x.oc, x.km), oc: x.oc, km: x.km }; }).sort(function (a, b) { return a.i - b.i || b.km - a.km; }).slice(0, 3);
+    var topP = porP.filter(function (x) { return x.km >= KM_MIN * 5; }).slice().sort(function (a, b) { return a.i - b.i; }).slice(0, 3).map(function (x) { return { nome: x.p.toLowerCase(), cap: 1, sub: x.n + " " + plural(x.n, "frota", "frotas"), i: x.i, oc: x.oc, km: x.km }; });
+    var podios = '<div class="ind-pods">' + podio("Pódio das frotas", "As 3 com menos ocorrências a cada 1.000 km (mínimo de " + num(KM_MIN, 0) + " km).", topF) + podio("Pódio dos processos", "Os 3 com menos ocorrências a cada 1.000 km.", topP) + "</div>";
+    // ---- ociosidade da frota leve: parado ligado ÷ ignição
+    var metaO = (D.motorOcioso || {}).metaPct || 15, Lo = L.filter(function (x) { return leve[x.f] && x.ig > 0; }), pc = function (o, l) { return l ? o / l * 100 : 0; };
+    var igT = sum(Lo, function (x) { return x.ig; }), plT = sum(Lo, function (x) { return x.pl; }), pT = pc(plT, igT);
+    var Loq = Lo.filter(function (x) { return x.ig >= (indMes ? 10 : 50); }), acO = Loq.filter(function (x) { return pc(x.pl, x.ig) > metaO; }).length;
+    var kpO = '<div class="ind-kpis">' + kp(num(igT, 0) + " h", "com motor ligado", num(Lo.length, 0) + " frotas leves") + kp(num(plT, 0) + " h", "paradas com motor ligado", "R$ " + num(plT * 0.66 * 4, 0) + " estimados em etanol") +
+      kp(num(pT, 1) + "%", "de ociosidade", "meta " + num(metaO, 0) + "%", pT > metaO ? "ruim" : "bom") + kp(num(acO, 0), plural(acO, "frota acima da meta", "frotas acima da meta"), "de " + num(Loq.length, 0) + " frotas leves", acO ? "ruim" : "bom") + "</div>";
+    var pO = unicos(Lo.map(function (x) { return x.proc; })).map(function (p) { var cs = Lo.filter(function (x) { return x.proc === p; }), l = sum(cs, function (x) { return x.ig; }), o = sum(cs, function (x) { return x.pl; }); return { p: p, l: l, o: o, n: cs.length, v: pc(o, l) }; }).sort(function (a, b) { return b.v - a.v; });
+    var mxO = Math.max.apply(null, [metaO * 1.3].concat(pO.map(function (x) { return x.v; })));
+    var procO = '<section class="card ind-uo"><h3>Ociosidade por processo</h3><p class="cs">% do tempo de motor ligado parado. A linha é a meta (' + num(metaO, 0) + "%).</p><ul>" + pO.map(function (x) {
+      var on = fil_.processo === x.p;
+      return '<li><button type="button" data-ind-proc="' + esc(on ? "" : x.p) + '" class="' + (on ? "on" : "") + '" aria-pressed="' + on + '"><span class="n cap">' + esc(x.p.toLowerCase()) + '</span><span class="tr"><i class="' + (x.v > metaO ? "ruim" : "bom") + '" style="width:' + (x.v / mxO * 100).toFixed(1) + '%"></i><u style="left:' + (metaO / mxO * 100).toFixed(1) + '%"></u></span>' +
+        '<b class="' + (x.v > metaO ? "ruim" : "") + '">' + num(x.v, 1) + "%</b><small>" + num(x.o, 0) + " h paradas de " + num(x.l, 0) + " h · " + x.n + " frotas</small></button></li>";
+    }).join("") + "</ul></section>";
+    var rkO = Loq.map(function (x) { return { x: x, p: pc(x.pl, x.ig) }; }).sort(indOrdO === "h" ? function (a, b) { return b.x.pl - a.x.pl; } : function (a, b) { return b.p - a.p; });
+    var mxR = Math.max.apply(null, [metaO * 1.3].concat(rkO.map(function (y) { return y.p; })));
+    var thO = function (k, t) { return '<th><button type="button" data-ind-ordo="' + k + '" class="' + (indOrdO === k ? "on" : "") + '">' + t + (indOrdO === k ? " ↓" : "") + "</button></th>"; };
+    var rankO = '<section class="card ind-rank"><h3>Ociosidade por frota leve</h3><p class="cs">Vermelho: acima da meta de ' + num(metaO, 0) + "%. Só frotas com " + (indMes ? "10" : "50") + " h ou mais de motor ligado.</p>" +
+      '<div class="ind-tab"><table><thead><tr><th>#</th><th>Frota</th><th>Processo</th><th>Motor ligado</th>' + thO("h", "Parado ligado") + thO("p", "% ocioso") + "</tr></thead><tbody>" +
+      rkO.map(function (y, n) {
+        return "<tr" + (y.p > metaO ? ' class="ruim"' : "") + "><td>" + (n + 1) + "º</td><td><b>" + esc(y.x.f) + '</b></td><td class="cap">' + esc(y.x.proc.toLowerCase()) + "</td><td>" + num(y.x.ig, 1) + " h</td><td>" + num(y.x.pl, 1) + " h</td>" +
+          '<td class="ind-bar"><span><i style="width:' + (y.p / mxR * 100).toFixed(1) + '%"></i><u style="left:' + (metaO / mxR * 100).toFixed(1) + '%"></u></span><b>' + num(y.p, 1) + "%</b></td></tr>";
+      }).join("") + "</tbody></table></div></section>";
+    return filtros + '<h2 class="ind-sec">Ocorrências por km rodado</h2>' + kpis + podios + '<div class="ind-g">' + procH + rank + "</div>" +
+      '<h2 class="ind-sec">Ociosidade da frota leve</h2>' + kpO + '<div class="ind-g">' + procO + rankO + "</div>";
+  }
+
+  function abaIndicadoresFic() {
     var I = D.indicadores, fic = !I;
     if (fic) {
       // DADOS FICTÍCIOS (02/12/2026) só para montar o visual; trocar pela base de km por colaborador quando chegar.
@@ -2251,7 +2364,12 @@ window.iniciarPainel = function (D) {
     var u = e.target.closest("[data-ind-uo]"); if (u) { indUo = u.getAttribute("data-ind-uo"); render(); return; }
     var o = e.target.closest("[data-ind-ord]"); if (o) { indOrd = o.getAttribute("data-ind-ord"); render(); }
   });
-  painel.addEventListener("change", function (e) { if (e.target.id === "ind-uo") { indUo = e.target.value; render(); } });
+  painel.addEventListener("change", function (e) { if (e.target.id === "ind-uo") { indUo = e.target.value; render(); } if (e.target.id === "ind-mes") { indMes = e.target.value; render(); var n = document.getElementById("ind-mes"); if (n) n.focus(); } });
+  painel.addEventListener("click", function (e) {
+    var p = e.target.closest("[data-ind-proc]"); if (p) { fil_.processo = p.getAttribute("data-ind-proc"); render(); return; }
+    var o2 = e.target.closest("[data-ind-ordo]"); if (o2) { indOrdO = o2.getAttribute("data-ind-ordo"); render(); return; }
+    if (e.target.closest("[data-ind-mes-limpa]")) indMes = "";
+  });
 
   function atual() { var h = (location.hash || "").replace("#", ""); return ABAS.some(function (a) { return a.id === h; }) ? h : ABAS[0].id; }
   function render() {
@@ -2268,7 +2386,7 @@ window.iniciarPainel = function (D) {
     if (apm.mapa) { apm.mapa.remove(); apm.mapa = null; }
     if (id === "apresentacao") montarMapaAp();
     fil.hidden = true;
-    var blocos = { "apresentacao": { real: false, periodo: "Apresentação" }, "indicadores": { real: !!D.indicadores, periodo: "Indicadores" }, "resumo": { real: !D.exemplo, periodo: "Semana de segunda a domingo" }, "comportamento": D.comportamento, "motor-ocioso": D.motorOcioso, "permanencia": D.permanencia, "conectividade": D.conectividade, "cameras": D.cameras }, b = blocos[id], real = b && b.real;
+    var blocos = { "apresentacao": { real: false, periodo: "Apresentação" }, "indicadores": { real: !!(D.indicadores || D.kmFrotas), periodo: "Indicadores" }, "resumo": { real: !D.exemplo, periodo: "Semana de segunda a domingo" }, "comportamento": D.comportamento, "motor-ocioso": D.motorOcioso, "permanencia": D.permanencia, "conectividade": D.conectividade, "cameras": D.cameras }, b = blocos[id], real = b && b.real;
     document.getElementById("periodo").textContent = real ? b.periodo + " · dados reais" : D.periodo;
     document.getElementById("aviso").hidden = real || !D.exemplo;
   }
