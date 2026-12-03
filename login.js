@@ -13,9 +13,15 @@
   }
   function aes(raw) { return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]); }
 
-  function entrarComChave(gid, raw, nome) {
-    return aes(raw).then(function (k) { return abrir(k, A.grupos[gid], "dados:" + gid); }).then(function (buf) {
-      var D = JSON.parse(dec.decode(buf));
+  // Pacote privado (nomes de colaboradores, aba Indicadores, 03/12/2026): só abre com a chave embrulhada na senha de quem tem "in".
+  function abrirPrivado(pk) {
+    if (!pk || !A.privado) return Promise.resolve(null);
+    return aes(pk).then(function (k) { return abrir(k, A.privado, "privado"); }).then(function (b) { return JSON.parse(dec.decode(b)); }, function () { return null; });
+  }
+  function entrarComChave(gid, raw, nome, pk) {
+    return Promise.all([aes(raw).then(function (k) { return abrir(k, A.grupos[gid], "dados:" + gid); }), abrirPrivado(pk)]).then(function (res) {
+      var buf = res[0], D = JSON.parse(dec.decode(buf));
+      if (res[1]) D.privado = res[1];
       document.getElementById("acesso").hidden = true;
       document.getElementById("app").hidden = false;
       document.getElementById("quem").hidden = false;
@@ -72,14 +78,14 @@
   // Continua logado ao atualizar a página (só nesta aba; some ao fechar o navegador).
   var s = sessao();
   if (s && A.grupos[s.g]) { window.painelAp = !!s.ap; window.painelDv = !!s.dv; window.painelFp = !!s.fp; window.painelIn = !!s.in; }
-  if (s && A.grupos[s.g]) entrarComChave(s.g, bin(s.k), s.n).then(function () { botaoAtualizar(s.t, s.n); }).catch(function () { sessao(null); });
+  if (s && A.grupos[s.g]) entrarComChave(s.g, bin(s.k), s.n, s.p ? bin(s.p) : null).then(function () { botaoAtualizar(s.t, s.n); }).catch(function () { sessao(null); });
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     var usuario = form.usuario.value, senha = form.senha.value;
     if (!usuario.trim() || !senha) { erro.textContent = "Preencha usuário e senha."; return; }
     erro.textContent = ""; botao.disabled = true; botao.textContent = "Verificando…";
-    var uid, u, raw, token;
+    var uid, u, raw, token, pk;
     crypto.subtle.digest("SHA-256", enc.encode("painel-frotas:" + normaliza(usuario))).then(function (h) {
       uid = hex(h); u = A.usuarios[uid];
       if (!u) throw new Error("x");
@@ -89,16 +95,17 @@
     }).then(function (kek) {
       // Usuário autorizado a atualizar: destranca também o token do botão "Atualizar dados".
       var tok = u.t ? abrir(kek, u.t, "token:" + uid).then(function (b) { return dec.decode(b); }, function () { return ""; }) : Promise.resolve("");
-      return Promise.all([abrir(kek, u, "chave:" + uid), tok]);
+      var pkp = u.pk ? abrir(kek, u.pk, "pk:" + uid).then(function (b) { return new Uint8Array(b); }, function () { return null; }) : Promise.resolve(null);
+      return Promise.all([abrir(kek, u, "chave:" + uid), tok, pkp]);
     }).then(function (res) {
-      raw = new Uint8Array(res[0]); token = res[1];
+      raw = new Uint8Array(res[0]); token = res[1]; pk = res[2];
       window.painelAp = !!u.ap; // vê a aba Apresentação
       window.painelDv = !!u.dv; // vê as divergências ocorrências × tratativas
       window.painelFp = !!u.fp; // vê as 3 frotas que mais ficaram em cada local de parada (Resumo)
       window.painelIn = !!u.in; // vê a aba Indicadores
-      return entrarComChave(u.g, raw, usuario.trim());
+      return entrarComChave(u.g, raw, usuario.trim(), pk);
     }).then(function () {
-      sessao({ g: u.g, k: b64(raw), n: usuario.trim(), t: token || undefined, ap: u.ap ? 1 : undefined, dv: u.dv ? 1 : undefined, fp: u.fp ? 1 : undefined, in: u.in ? 1 : undefined });
+      sessao({ g: u.g, k: b64(raw), n: usuario.trim(), t: token || undefined, ap: u.ap ? 1 : undefined, dv: u.dv ? 1 : undefined, fp: u.fp ? 1 : undefined, in: u.in ? 1 : undefined, p: pk ? b64(pk) : undefined });
       botaoAtualizar(token, usuario.trim());
       form.reset();
     }).catch(function () {

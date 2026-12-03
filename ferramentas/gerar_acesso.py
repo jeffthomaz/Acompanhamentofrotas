@@ -648,6 +648,56 @@ def marcar_apresentacao(usuarios):
     return out
 
 
+import datetime as _dt_colab, gzip, collections
+def colab_privado(D, base_dir):
+    """Indicadores por colaborador (03/12/2026). Os km vêm do Boletim do Motorista (base/boletim_motorista_2026.json.gz) e as ocorrências
+    do Comportamental (sem fadiga e bocejo). Cada ocorrência vai para o motorista que estava no veículo na hora (frota + data + hora,
+    maior sobreposição); sem motorista no boletim fica de fora (desconhecido). Tem NOMES: vai só no pacote "privado", que só
+    quem tem o flag "in" (indicadores_usuarios.json) consegue abrir. Saída: {"colab": [{n, f (frota principal), p (processo), m: {mês: [km, ocorr]}}]}."""
+    cam=os.path.join(base_dir,"boletim_motorista_2026.json.gz")
+    if not os.path.exists(cam) or "comportamento" not in D: return None
+    B=json.load(gzip.open(cam,"rt",encoding="utf-8")); c=B["colunas"]
+    iN,iV,iI,iF,iD=c.index("MOTORISTA"),c.index("VEICULOS"),c.index("DATA/HORA INICIO"),c.index("DATA/HORA FIM"),c.index("DISTÂNCIA PERCORRIDA")
+    P=lambda s: _dt_colab.datetime.strptime(s.strip(),"%d/%m/%y %H:%M:%S")
+    viag=collections.defaultdict(list); km=collections.defaultdict(lambda: collections.defaultdict(float)); kmf=collections.defaultdict(collections.Counter)
+    for l in B["linhas"]:
+        n=l[iN].strip()
+        if not n or "DESCONHECID" in n.upper(): continue
+        try: a,b=P(l[iI]),P(l[iF])
+        except ValueError: continue
+        try: d=float(l[iD].replace("Km","").strip() or 0)
+        except ValueError: d=0.0
+        fr=[norm(x.split("-")[0]).upper() for x in l[iV].split(",") if x.strip()]
+        km[n][a.strftime("%Y-%m")]+=d
+        for f in fr:
+            viag[f].append((a,b,n)); kmf[n][f]+=d/len(fr)
+    for f in viag: viag[f].sort()
+    C=D["comportamento"]; T=C["tipos"]; ini=_dt_colab.datetime.fromisoformat(C["inicio"])
+    oc=collections.defaultdict(lambda: collections.defaultdict(int)); sem=0; com=0
+    for e in C["ev"]:
+        t=T[e[1]]; g=t.get("grupo") or t["id"]
+        if g=="fadiga": continue
+        h=e[5] if len(e)>5 else 12
+        w0=ini+_dt_colab.timedelta(days=e[0],hours=h); w1=w0+_dt_colab.timedelta(hours=1)
+        best=None; bo=0
+        for a,b,n in viag.get(e[2],[]):
+            if a>=w1: break
+            o=(min(b,w1)-max(a,w0)).total_seconds()
+            if o>bo: bo,best=o,n
+        if best: oc[best][w0.strftime("%Y-%m")]+=e[3]; com+=e[3]
+        else: sem+=e[3]
+    reg={}
+    for x in [D.get("conectividade",{}).get("frotas",{}), D.get("permanencia",{}).get("veiculos",{})]: reg.update(x)
+    for v in D.get("motorOcioso",{}).get("veiculos",[]): reg[v["id"]]=v
+    reg.update(C["frotas"])
+    out=[]
+    for n in km:
+        f=kmf[n].most_common(1)[0][0] if kmf[n] else ""
+        ms=sorted(set(km[n])|set(oc[n]))
+        out.append({"n":n,"f":f,"p":(reg.get(f) or {}).get("processo","SEM PROCESSO"),"m":{m:[round(km[n].get(m,0),1),oc[n].get(m,0)] for m in ms}})
+    return {"colab":out,"atrib":[com,sem]}
+
+
 def so_dados(chaves_json, fonte, saida):
     """Modo --dados: regera só os dados dos grupos com as chaves guardadas (usuários e senhas iguais)."""
     C = json.load(open(chaves_json, encoding="utf-8"))
@@ -659,6 +709,10 @@ def so_dados(chaves_json, fonte, saida):
                                json.dumps(recorte(D, None if g["procs"] is None else frozenset(g["procs"])), ensure_ascii=False).encode(), "dados:" + gid)
                    for gid, g in C["chaves"].items()},
     }
+    if C.get("privado"):  # pacote só de quem tem o flag "in" (nomes de colaboradores)
+        pv = colab_privado(D, os.path.dirname(os.path.abspath(fonte)))
+        if pv:
+            pacote["privado"] = cifrar(base64.b64decode(C["privado"]), json.dumps(pv, ensure_ascii=False).encode(), "privado")
     escrever(saida, pacote)
     print("só dados: %d usuário(s), %d grupo(s) -> %s" % (len(C["usuarios"]), len(C["chaves"]), saida))
 
@@ -677,6 +731,12 @@ def main(cad, fonte, saida):
 
     token = token_atualizar(fonte)
     autorizados = 0
+    # Chave do pacote privado (nomes de colaboradores, aba Indicadores): uma só, embrulhada com a senha de cada usuário com flag "in".
+    try:
+        inl = {id_usuario(l) for l in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "indicadores_usuarios.json"), encoding="utf-8"))["usuarios"]}
+    except (OSError, ValueError, KeyError):
+        inl = set()
+    chave_pv = AESGCM.generate_key(256)
     for n, u, p, s, atu in ler_cadastros(cad):
         if not u:
             continue
@@ -705,6 +765,8 @@ def main(cad, fonte, saida):
         sal = os.urandom(16)
         kek = hashlib.pbkdf2_hmac("sha256", s.encode(), sal, ITERACOES, 32)
         usuarios[uid] = {"g": gid, "sal": b64(sal), **cifrar(kek, grupos[gid]["chave"], "chave:" + uid)}
+        if uid in inl:
+            usuarios[uid]["pk"] = cifrar(kek, chave_pv, "pk:" + uid)
         if atu and token:
             usuarios[uid]["t"] = cifrar(kek, token.encode(), "token:" + uid)
             autorizados += 1
@@ -720,7 +782,10 @@ def main(cad, fonte, saida):
     # Chaves dos grupos para o modo --dados (atualização pelo botão, sem as senhas).
     # Ficam ao lado do dados-fonte.json e no repositório PRIVADO painel-frotas-dados; nunca no público.
     chaves = {gid: {"chave": b64(g["chave"]), "procs": None if g["procs"] is None else sorted(g["procs"])} for gid, g in grupos.items()}
-    json.dump({"usuarios": usuarios, "chaves": chaves}, open(os.path.join(os.path.dirname(os.path.abspath(fonte)), "chaves_grupos.json"), "w", encoding="utf-8"))
+    pv = colab_privado(D, os.path.dirname(os.path.abspath(fonte)))
+    if pv and inl:
+        pacote["privado"] = cifrar(chave_pv, json.dumps(pv, ensure_ascii=False).encode(), "privado")
+    json.dump({"usuarios": usuarios, "chaves": chaves, "privado": b64(chave_pv) if inl else None}, open(os.path.join(os.path.dirname(os.path.abspath(fonte)), "chaves_grupos.json"), "w", encoding="utf-8"))
     escrever(saida, pacote)
     print("%d usuário(s), %d grupo(s), %d com botão Atualizar -> %s" % (len(usuarios), len(grupos), autorizados, saida))
     for a in avisos:

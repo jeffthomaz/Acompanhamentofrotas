@@ -1873,7 +1873,21 @@ window.iniciarPainel = function (D) {
     var topF = Lr.map(function (x) { return { nome: "Frota " + x.f, sub: x.proc.toLowerCase(), i: idx(x.oc, x.km), a: aj(x.oc, x.km), oc: x.oc, km: x.km }; }).sort(function (a, b) { return a.a - b.a || b.km - a.km; }).slice(0, 10);
     var topP = porP.slice().sort(function (a, b) { return a.a - b.a; }).slice(0, 10).map(function (x) { return { nome: x.p.toLowerCase(), cap: 1, sub: x.n + " " + plural(x.n, "frota", "frotas"), i: x.i, a: x.a, oc: x.oc, km: x.km }; });
     var podios = '<div class="ind-pods">' + podio("Pódio das frotas", "Menor índice ajustado pelos km: conta os eventos e quanto a frota rodou, então quem roda pouco não sai na frente por acaso.", topF) +
-      podio("Pódio dos processos", "Menor índice ajustado pelos km de cada processo.", topP) + "</div>";
+      podio("Pódio dos processos", "Menor índice ajustado pelos km de cada processo.", topP) +
+      // Pódio dos colaboradores (03/12/2026): só para quem abre o pacote privado. Km do Boletim do Motorista; cada ocorrência
+      // foi para o motorista que estava no veículo na hora; as sem motorista identificado (desconhecido) ficam de fora.
+      (function () {
+        var PV = (D.privado || {}).colab; if (!PV) return "";
+        var cs = PV.map(function (c) { var km = 0, n = 0; selM.forEach(function (m) { var z = c.m[m]; if (z) { km += z[0]; n += z[1]; } }); return { c: c, km: km, oc: n }; })
+          .filter(function (x) { return x.km >= KM_MIN && noProc(x.c.p) && hierOk(reg[x.c.f] || {}); });
+        if (!cs.length) return "";
+        var kmC = sum(cs, function (x) { return x.km; }), mC = idx(sum(cs, function (x) { return x.oc; }), kmC);
+        var kk = cs.map(function (x) { return x.km; }).sort(function (a, b) { return a - b; }), K0c = kk[Math.floor(kk.length / 2)];
+        var ajc = function (n, km) { return km + K0c ? (n + mC * K0c / POR) / (km + K0c) * POR : 0; };
+        var top = cs.map(function (x) { return { nome: x.c.n.toLowerCase(), cap: 1, sub: x.c.p.toLowerCase() + " · frota " + x.c.f, i: idx(x.oc, x.km), a: ajc(x.oc, x.km), oc: x.oc, km: x.km }; })
+          .sort(function (a, b) { return a.a - b.a || b.km - a.km; }).slice(0, 10);
+        return podio("Pódio dos colaboradores", "Menor índice ajustado pelos km de cada colaborador (Boletim do Motorista). Ocorrências sem motorista identificado ficam de fora. " + num(cs.length, 0) + " colaboradores com " + num(KM_MIN, 0) + " km ou mais. Visível só para você.", top);
+      })() + "</div>";
     // ---- ociosidade da frota leve: parado ligado ÷ ignição
     var metaO = (D.motorOcioso || {}).metaPct || 15, Lo = L.filter(function (x) { return leve[x.f] && x.ig > 0; }), pc = function (o, l) { return l ? o / l * 100 : 0; };
     var igT = sum(Lo, function (x) { return x.ig; }), plT = sum(Lo, function (x) { return x.pl; }), pT = pc(plT, igT);
