@@ -1853,6 +1853,8 @@ window.iniciarPainel = function (D) {
           '<td class="' + (dif > 0 ? "sobe" : "cai") + '">' + (Math.abs(dif) < 0.5 ? "na média" : (dif > 0 ? "+" : "−") + num(Math.abs(dif), 0) + "%") + "</td></tr>";
       }).join("") + "</tbody></table></div></section>";
     // pódios (menor índice)
+    // Troféu entre a colocação e o nome (04/12/2026): cor de ouro, prata ou bronze vem do .p1/.p2/.p3 (currentColor).
+    var TROFEU = '<svg class="ind-trof" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7 3h10v2h3.5v2.2a4.8 4.8 0 0 1-4.1 4.7A5.5 5.5 0 0 1 13 15.3V18h3v3H8v-3h3v-2.7a5.5 5.5 0 0 1-3.4-3.4A4.8 4.8 0 0 1 3.5 7.2V5H7zm0 4H5.5v.2A2.8 2.8 0 0 0 7.3 9.8 7 7 0 0 1 7 8zm10 0v1a7 7 0 0 1-.3 1.8 2.8 2.8 0 0 0 1.8-2.6V7z"/></svg>';
     var podio = function (tit, sub, itens) {
       var ord = [1, 0, 2], cls = ["p1", "p2", "p3"];
       // Título com ícone (04/12/2026): círculo azul-marinho + ícone branco, título curto e maior.
@@ -1865,7 +1867,7 @@ window.iniciarPainel = function (D) {
       var tc = tit.replace(/^Pódio d[aoe]s? /i, ""); tc = tc.charAt(0).toUpperCase() + tc.slice(1);
       return '<section class="card ind-pod"><h3 class="ind-pt"><span class="ind-pi" aria-hidden="true">' + IC[ic] + '</span>' + tc + '</h3><p class="cs">' + sub + '</p><div class="ind-pod-g">' + ord.map(function (k) {
         var x = itens[k]; if (!x) return '<div class="ind-pod-c vazio"></div>';
-        return '<div class="ind-pod-c ' + cls[k] + '"><span class="ind-med" aria-hidden="true">' + (k + 1) + "º</span><b" + (x.cap ? ' class="cap"' : "") + ">" + esc(x.nome) + '</b><span class="cap">' + esc(x.sub) + "</span>" +
+        return '<div class="ind-pod-c ' + cls[k] + '"><span class="ind-med" aria-hidden="true">' + (k + 1) + "º</span>" + TROFEU + "<b" + (x.cap ? ' class="cap"' : "") + ">" + esc(x.nome) + '</b><span class="cap">' + esc(x.sub) + "</span>" +
           "<strong>" + (x.vt || num(x.a, 1)) + "</strong><small>" + (x.s1 || "índice ajustado · real " + num(x.i, 1)) + "</small><small>" + (x.s2 || num(x.oc, 0) + " ocorr. · " + num(x.km, 0) + " km") + "</small>" +
           '<div class="ind-deg" style="height:' + [5.2, 3.8, 2.8][k] + 'rem"><span>' + (k + 1) + "</span></div></div>";
       }).join("") + "</div>" +
@@ -1939,7 +1941,7 @@ window.iniciarPainel = function (D) {
       }).join("") + "</tbody></table></div></section>";
     return filtros + '<h2 class="ind-sec">Ocorrências por km rodado</h2>' + kpis + podios + // "Por processo" e "Ranking por frota" retirados por enquanto (04/12/2026); procH e rank continuam calculados
 
-      '<h2 class="ind-sec">Ociosidade da frota leve</h2>' + kpO + podO + '<div class="ind-g">' + procO + rankO + "</div>";
+      '<h2 class="ind-sec">Ociosidade da frota leve</h2>' + kpO + /* podO retirado até definir a métrica (04/12/2026) */ '<div class="ind-g">' + procO + rankO + "</div>";
   }
 
   function abaIndicadoresFic() {
