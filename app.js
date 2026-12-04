@@ -1880,8 +1880,9 @@ window.iniciarPainel = function (D) {
     };
     var topF = Lr.map(function (x) { return { nome: "Frota " + x.f, sub: x.proc.toLowerCase(), i: idx(x.oc, x.km), a: aj(x.oc, x.km), oc: x.oc, km: x.km }; }).sort(function (a, b) { return a.a - b.a || b.km - a.km; }).slice(0, 10);
     var topP = porP.slice().sort(function (a, b) { return a.a - b.a; }).slice(0, 10).map(function (x) { return { nome: x.p.toLowerCase(), cap: 1, sub: x.n + " " + plural(x.n, "frota", "frotas"), i: x.i, a: x.a, oc: x.oc, km: x.km }; });
-    var podios = '<div class="ind-pods">' + podio("Pódio das frotas", "Menor índice ajustado pelos km: conta os eventos e quanto a frota rodou, então quem roda pouco não sai na frente por acaso.", topF) +
-      podio("Pódio dos processos", "Menor índice ajustado pelos km de cada processo.", topP) +
+    var podF = podio("Pódio das frotas", "Menor índice ajustado pelos km: conta os eventos e quanto a frota rodou, então quem roda pouco não sai na frente por acaso.", topF);
+    var podP = podio("Pódio dos processos", "Menor índice ajustado pelos km de cada processo.", topP);
+    var podC =
       // Pódio dos colaboradores (03/12/2026): só para quem abre o pacote privado. Km do Boletim do Motorista; cada ocorrência
       // foi para o motorista que estava no veículo na hora; as sem motorista identificado (desconhecido) ficam de fora.
       (function () {
@@ -1895,7 +1896,9 @@ window.iniciarPainel = function (D) {
         var top = cs.map(function (x) { return { nome: x.c.n.toLowerCase(), cap: 1, sub: x.c.p.toLowerCase() + " · frota " + x.c.f, i: idx(x.oc, x.km), a: ajc(x.oc, x.km), oc: x.oc, km: x.km }; })
           .sort(function (a, b) { return a.a - b.a || b.km - a.km; }).slice(0, 10);
         return podio("Pódio dos colaboradores", "Menor índice ajustado pelos km de cada colaborador (Boletim do Motorista). Ocorrências sem motorista identificado ficam de fora. " + num(cs.length, 0) + " colaboradores com " + num(KM_MIN, 0) + " km ou mais. Visível só para você.", top);
-      })() + "</div>";
+      })();
+    // 04/12/2026: colaboradores em cima (largura toda), frotas e processos embaixo, lado a lado.
+    var podios = '<div class="ind-pods' + (podC ? " com-c" : "") + '">' + podC + podF + podP + "</div>";
     // ---- ociosidade da frota leve: parado ligado ÷ ignição
     var metaO = (D.motorOcioso || {}).metaPct || 15, Lo = L.filter(function (x) { return leve[x.f] && x.ig > 0; }), pc = function (o, l) { return l ? o / l * 100 : 0; };
     var igT = sum(Lo, function (x) { return x.ig; }), plT = sum(Lo, function (x) { return x.pl; }), pT = pc(plT, igT);
@@ -1918,7 +1921,8 @@ window.iniciarPainel = function (D) {
         return "<tr" + (y.p > metaO ? ' class="ruim"' : "") + "><td>" + (n + 1) + "º</td><td><b>" + esc(y.x.f) + '</b></td><td class="cap">' + esc(y.x.proc.toLowerCase()) + "</td><td>" + num(y.x.ig, 1) + " h</td><td>" + num(y.x.pl, 1) + " h</td>" +
           '<td class="ind-bar"><span><i style="width:' + (y.p / mxR * 100).toFixed(1) + '%"></i><u style="left:' + (metaO / mxR * 100).toFixed(1) + '%"></u></span><b>' + num(y.p, 1) + "%</b></td></tr>";
       }).join("") + "</tbody></table></div></section>";
-    return filtros + '<h2 class="ind-sec">Ocorrências por km rodado</h2>' + kpis + podios + '<div class="ind-g">' + procH + rank + "</div>" +
+    return filtros + '<h2 class="ind-sec">Ocorrências por km rodado</h2>' + kpis + podios + // "Por processo" e "Ranking por frota" retirados por enquanto (04/12/2026); procH e rank continuam calculados
+
       '<h2 class="ind-sec">Ociosidade da frota leve</h2>' + kpO + '<div class="ind-g">' + procO + rankO + "</div>";
   }
 
