@@ -1908,7 +1908,10 @@ window.iniciarPainel = function (D) {
     var pO = unicos(Lo.map(function (x) { return x.proc; })).map(function (p) { var cs = Lo.filter(function (x) { return x.proc === p; }), l = sum(cs, function (x) { return x.ig; }), o = sum(cs, function (x) { return x.pl; }); return { p: p, l: l, o: o, n: cs.length, v: pc(o, l) }; }).sort(function (a, b) { return b.v - a.v; });
     var mxO = Math.max.apply(null, [metaO * 1.3].concat(pO.map(function (x) { return x.v; })));
     // Top 10 de motor ocioso por colaborador (04/12/2026): parado ligado ÷ ignição do Boletim do Motorista (posições 2 e 3 de
-    // c.m[mês]), só frota leve e só veículos que informam "parado ligado". Maior ociosidade primeiro. Só no pacote privado.
+    // c.m[mês]), só frota leve e só veículos que informam "parado ligado". Menor ociosidade primeiro (OCIO_MAIOR). Só no pacote privado.
+    // OCIO_MAIOR (04/12/2026): o painel mostra os MENOS ociosos (empate: quem tem mais horas de ignição na frente).
+    // A versão com os MAIS ociosos fica guardada: é só trocar para true (título, ordem e cores vermelhas mudam juntos).
+    var OCIO_MAIOR = false;
     var podO = (function () {
       var PV = (D.privado || {}).colab; if (!PV) return "";
       var MIN_H = indMes ? 10 : 50;
@@ -1916,9 +1919,9 @@ window.iniciarPainel = function (D) {
         .filter(function (x) { return x.ig >= MIN_H && noProc(x.c.p) && hierOk(reg[x.c.f] || {}); });
       if (!cs.length) return "";
       var top = cs.map(function (x) { var p = pc(x.pl, x.ig); return { nome: x.c.n.toLowerCase(), cap: 1, sub: (x.c.po || x.c.p).toLowerCase() + " · frota " + (x.c.fo || x.c.f), a: p, vt: num(p, 1) + "%",
-        s1: num(x.pl, 0) + " h ociosas de " + num(x.ig, 0) + " h de ignição", s2: p > metaO ? num(p - metaO, 1) + " p.p. acima da meta" : "dentro da meta", rp: num(x.pl, 0) + " h ociosas de " + num(x.ig, 0) + " h" }; })
-        .sort(function (a, b) { return b.a - a.a; }).slice(0, 10);
-      return '<div class="ind-pods com-c ind-pods-o">' + podio("Colaboradores com mais motor ocioso", "Horas paradas com motor ligado ÷ horas de ignição de cada colaborador (Boletim do Motorista), só na frota leve. Meta " + num(metaO, 0) + "%. " + num(cs.length, 0) + " colaboradores com " + num(MIN_H, 0) + " h ou mais de ignição. Visível só para você.", top) + "</div>";
+        s1: num(x.pl, 0) + " h ociosas de " + num(x.ig, 0) + " h de ignição", ig: x.ig, s2: p > metaO ? num(p - metaO, 1) + " p.p. acima da meta" : num(metaO - p, 1) + " p.p. abaixo da meta", rp: num(x.pl, 0) + " h ociosas de " + num(x.ig, 0) + " h" }; })
+        .sort(OCIO_MAIOR ? function (a, b) { return b.a - a.a; } : function (a, b) { return a.a - b.a || b.ig - a.ig; }).slice(0, 10);
+      return '<div class="ind-pods com-c ind-pods-o' + (OCIO_MAIOR ? " maior" : "") + '">' + podio(OCIO_MAIOR ? "Colaboradores com mais motor ocioso" : "Colaboradores com menos motor ocioso", "Horas paradas com motor ligado ÷ horas de ignição de cada colaborador (Boletim do Motorista), só na frota leve. Meta " + num(metaO, 0) + "%. " + num(cs.length, 0) + " colaboradores com " + num(MIN_H, 0) + " h ou mais de ignição. Visível só para você.", top) + "</div>";
     })();
     var procO = '<section class="card ind-uo"><h3>Ociosidade por processo</h3><p class="cs">% do tempo de motor ligado parado. A linha é a meta (' + num(metaO, 0) + "%).</p><ul>" + pO.map(function (x) {
       var on = fil_.processo === x.p;
