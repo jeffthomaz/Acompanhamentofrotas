@@ -1855,7 +1855,15 @@ window.iniciarPainel = function (D) {
     // pódios (menor índice)
     var podio = function (tit, sub, itens) {
       var ord = [1, 0, 2], cls = ["p1", "p2", "p3"];
-      return '<section class="card ind-pod"><h3>' + tit + '</h3><p class="cs">' + sub + '</p><div class="ind-pod-g">' + ord.map(function (k) {
+      // Título com ícone (04/12/2026): círculo azul-marinho + ícone branco, título curto e maior.
+      var IC = {
+        colab: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7.2" r="3.2"/><circle cx="5.6" cy="8.6" r="2.4"/><circle cx="18.4" cy="8.6" r="2.4"/><path d="M6.4 19.5v-2.3a5.6 5.6 0 0 1 11.2 0v2.3z"/><path d="M1.5 19.5v-1.6a4.1 4.1 0 0 1 5.6-3.8 7 7 0 0 0-1.9 3.1v2.3zM22.5 19.5v-1.6a4.1 4.1 0 0 0-5.6-3.8 7 7 0 0 1 1.9 3.1v2.3z"/></svg>',
+        frota: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M1.5 5.5h12.8v10.3H1.5z"/><path d="M15.4 8.6h3.9l3.2 3.9v3.3h-7.1z"/><circle cx="6" cy="17.6" r="2.2" stroke="#1E3A5C" stroke-width="1.3"/><circle cx="18" cy="17.6" r="2.2" stroke="#1E3A5C" stroke-width="1.3"/></svg>',
+        proc: '<svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M10.3 1.8h3.4l.5 2.7 1.9.8 2.3-1.6 2.4 2.4-1.6 2.3.8 1.9 2.7.5v3.4l-2.7.5-.8 1.9 1.6 2.3-2.4 2.4-2.3-1.6-1.9.8-.5 2.7h-3.4l-.5-2.7-1.9-.8-2.3 1.6-2.4-2.4 1.6-2.3-.8-1.9-2.7-.5v-3.4l2.7-.5.8-1.9-1.6-2.3 2.4-2.4 2.3 1.6 1.9-.8zM12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z"/></svg>'
+      };
+      var ic = /colab/i.test(tit) ? "colab" : /frota/i.test(tit) ? "frota" : "proc";
+      var tc = tit.replace(/^Pódio d[aoe]s? /i, ""); tc = tc.charAt(0).toUpperCase() + tc.slice(1);
+      return '<section class="card ind-pod"><h3 class="ind-pt"><span class="ind-pi" aria-hidden="true">' + IC[ic] + '</span>' + tc + '</h3><p class="cs">' + sub + '</p><div class="ind-pod-g">' + ord.map(function (k) {
         var x = itens[k]; if (!x) return '<div class="ind-pod-c vazio"></div>';
         return '<div class="ind-pod-c ' + cls[k] + '"><span class="ind-med" aria-hidden="true">' + (k + 1) + "º</span><b" + (x.cap ? ' class="cap"' : "") + ">" + esc(x.nome) + '</b><span class="cap">' + esc(x.sub) + "</span>" +
           "<strong>" + num(x.a, 1) + "</strong><small>índice ajustado · real " + num(x.i, 1) + "</small><small>" + num(x.oc, 0) + " ocorr. · " + num(x.km, 0) + " km</small>" +
