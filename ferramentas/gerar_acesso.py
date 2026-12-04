@@ -707,13 +707,22 @@ def colab_privado(D, base_dir):
     for x in [D.get("conectividade",{}).get("frotas",{}), D.get("permanencia",{}).get("veiculos",{})]: reg.update(x)
     for v in D.get("motorOcioso",{}).get("veiculos",[]): reg[v["id"]]=v
     reg.update(C["frotas"])
+    # Processo informado do colaborador (ferramentas/colaboradores_processo.json, 04/12/2026): quando a frota dele mudou de
+    # processo mas ele continua no processo antigo. "rf" = a frota daquele processo em que ele mais rodou, usada nos filtros
+    # de hierarquia do painel (gestor, coordenador, gerente).
+    _cp=os.path.join(os.path.dirname(os.path.abspath(__file__)),"colaboradores_processo.json")
+    cproc={norm(k).upper():v for k,v in (json.load(open(_cp,encoding="utf-8")) if os.path.exists(_cp) else {}).items() if not k.startswith("_")}
     out=[]
     for n in km:
         f=kmf[n].most_common(1)[0][0] if kmf[n] else ""
         ms=sorted(set(km[n])|set(oc[n])|set(ocio[n]))
         fo=igf[n].most_common(1)[0][0] if igf[n] else ""
         ex={"fo":fo,"po":(reg.get(fo) or {}).get("processo","SEM PROCESSO")} if fo and fo!=f else {}
-        out.append({**ex,"n":n,"f":f,"p":(reg.get(f) or {}).get("processo","SEM PROCESSO"),"m":{m:[round(km[n].get(m,0),1),oc[n].get(m,0)]+([round(ocio[n][m][0],2),round(ocio[n][m][1],2)] if m in ocio[n] else []) for m in ms}})
+        pi=cproc.get(norm(n).upper())
+        if pi:
+            rf=next((x for x,_ in kmf[n].most_common() if norm((reg.get(x) or {}).get("processo","")).upper()==norm(pi).upper()),"")
+            ex={**ex,"pi":1,**({"rf":rf} if rf and rf!=f else {})}
+        out.append({**ex,"n":n,"f":f,"p":pi or (reg.get(f) or {}).get("processo","SEM PROCESSO"),"m":{m:[round(km[n].get(m,0),1),oc[n].get(m,0)]+([round(ocio[n][m][0],2),round(ocio[n][m][1],2)] if m in ocio[n] else []) for m in ms}})
     return {"colab":out,"atrib":[com,sem]}
 
 

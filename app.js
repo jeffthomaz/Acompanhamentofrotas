@@ -1890,7 +1890,7 @@ window.iniciarPainel = function (D) {
       (function () {
         var PV = (D.privado || {}).colab; if (!PV) return "";
         var cs = PV.map(function (c) { var km = 0, n = 0; selM.forEach(function (m) { var z = c.m[m]; if (z) { km += z[0]; n += z[1]; } }); return { c: c, km: km, oc: n }; })
-          .filter(function (x) { return x.km >= KM_MIN && noProc(x.c.p) && hierOk(reg[x.c.f] || {}); });
+          .filter(function (x) { return x.km >= KM_MIN && noProc(x.c.p) && hierOk(reg[x.c.rf || x.c.f] || {}); });
         if (!cs.length) return "";
         var kmC = sum(cs, function (x) { return x.km; }), mC = idx(sum(cs, function (x) { return x.oc; }), kmC);
         var kk = cs.map(function (x) { return x.km; }).sort(function (a, b) { return a - b; }), K0c = kk[Math.floor(kk.length / 2)];
@@ -1918,7 +1918,7 @@ window.iniciarPainel = function (D) {
       var PV = (D.privado || {}).colab; if (!PV) return "";
       var MIN_H = indMes ? 10 : 50;
       var cs = PV.map(function (c) { var g = 0, o = 0; selM.forEach(function (m) { var z = c.m[m]; if (z && z.length > 2) { g += z[2]; o += z[3]; } }); return { c: c, ig: g, pl: o }; })
-        .filter(function (x) { return x.ig >= MIN_H && noProc(x.c.p) && hierOk(reg[x.c.f] || {}); });
+        .filter(function (x) { return x.ig >= MIN_H && noProc(x.c.p) && hierOk(reg[x.c.rf || x.c.f] || {}); });
       if (!cs.length) return "";
       var top = cs.map(function (x) { var p = pc(x.pl, x.ig); return { nome: x.c.n.toLowerCase(), cap: 1, sub: (x.c.po || x.c.p).toLowerCase() + " · frota " + (x.c.fo || x.c.f), a: p, vt: num(p, 1) + "%",
         s1: num(x.pl, 0) + " h ociosas de " + num(x.ig, 0) + " h de ignição", ig: x.ig, s2: p > metaO ? num(p - metaO, 1) + " p.p. acima da meta" : num(metaO - p, 1) + " p.p. abaixo da meta", rp: num(x.pl, 0) + " h ociosas de " + num(x.ig, 0) + " h" }; })
