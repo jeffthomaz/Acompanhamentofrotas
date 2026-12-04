@@ -1866,15 +1866,15 @@ window.iniciarPainel = function (D) {
       return '<section class="card ind-pod"><h3 class="ind-pt"><span class="ind-pi" aria-hidden="true">' + IC[ic] + '</span>' + tc + '</h3><p class="cs">' + sub + '</p><div class="ind-pod-g">' + ord.map(function (k) {
         var x = itens[k]; if (!x) return '<div class="ind-pod-c vazio"></div>';
         return '<div class="ind-pod-c ' + cls[k] + '"><span class="ind-med" aria-hidden="true">' + (k + 1) + "º</span><b" + (x.cap ? ' class="cap"' : "") + ">" + esc(x.nome) + '</b><span class="cap">' + esc(x.sub) + "</span>" +
-          "<strong>" + num(x.a, 1) + "</strong><small>índice ajustado · real " + num(x.i, 1) + "</small><small>" + num(x.oc, 0) + " ocorr. · " + num(x.km, 0) + " km</small>" +
+          "<strong>" + (x.vt || num(x.a, 1)) + "</strong><small>" + (x.s1 || "índice ajustado · real " + num(x.i, 1)) + "</small><small>" + (x.s2 || num(x.oc, 0) + " ocorr. · " + num(x.km, 0) + " km") + "</small>" +
           '<div class="ind-deg" style="height:' + [5.2, 3.8, 2.8][k] + 'rem"><span>' + (k + 1) + "</span></div></div>";
       }).join("") + "</div>" +
         // 4º ao 10º embaixo do pódio, no estilo do Top 5 dos cards do Comportamental (03/12/2026)
         (itens.length > 3 ? (function () {
           var mx = Math.max.apply(null, itens.slice(0, 10).map(function (x) { return x.a; })) || 1;
           return '<div class="ktop ind-rest"><h4>Do 4º ao ' + Math.min(itens.length, 10) + "º</h4><ol>" + itens.slice(3, 10).map(function (x, n) {
-            return '<li><div class="l1"><span>' + (n + 4) + "º <b" + (x.cap ? ' class="cap"' : "") + ">" + esc(x.nome) + "</b></span><b>" + num(x.a, 1) + " <small>real " + num(x.i, 1) + "</small></b></div>" +
-              '<span class="pr"><span class="cap">' + esc(x.sub) + "</span> · " + num(x.oc, 0) + " ocorr. · " + num(x.km, 0) + ' km</span><div class="bb"><i style="width:' + (x.a / mx * 100).toFixed(1) + '%"></i></div></li>';
+            return '<li><div class="l1"><span>' + (n + 4) + "º <b" + (x.cap ? ' class="cap"' : "") + ">" + esc(x.nome) + "</b></span><b>" + (x.vt ? x.vt : num(x.a, 1) + " <small>real " + num(x.i, 1) + "</small>") + "</b></div>" +
+              '<span class="pr"><span class="cap">' + esc(x.sub) + "</span> · " + (x.rp || x.s2 || num(x.oc, 0) + " ocorr. · " + num(x.km, 0) + " km") + '</span><div class="bb"><i style="width:' + (x.a / mx * 100).toFixed(1) + '%"></i></div></li>';
           }).join("") + "</ol></div>";
         })() : "") + "</section>";
     };
@@ -1907,6 +1907,19 @@ window.iniciarPainel = function (D) {
       kp(num(pT, 1) + "%", "de ociosidade", "meta " + num(metaO, 0) + "%", pT > metaO ? "ruim" : "bom") + kp(num(acO, 0), plural(acO, "frota acima da meta", "frotas acima da meta"), "de " + num(Loq.length, 0) + " frotas leves", acO ? "ruim" : "bom") + "</div>";
     var pO = unicos(Lo.map(function (x) { return x.proc; })).map(function (p) { var cs = Lo.filter(function (x) { return x.proc === p; }), l = sum(cs, function (x) { return x.ig; }), o = sum(cs, function (x) { return x.pl; }); return { p: p, l: l, o: o, n: cs.length, v: pc(o, l) }; }).sort(function (a, b) { return b.v - a.v; });
     var mxO = Math.max.apply(null, [metaO * 1.3].concat(pO.map(function (x) { return x.v; })));
+    // Top 10 de motor ocioso por colaborador (04/12/2026): parado ligado ÷ ignição do Boletim do Motorista (posições 2 e 3 de
+    // c.m[mês]), só frota leve e só veículos que informam "parado ligado". Maior ociosidade primeiro. Só no pacote privado.
+    var podO = (function () {
+      var PV = (D.privado || {}).colab; if (!PV) return "";
+      var MIN_H = indMes ? 10 : 50;
+      var cs = PV.map(function (c) { var g = 0, o = 0; selM.forEach(function (m) { var z = c.m[m]; if (z && z.length > 2) { g += z[2]; o += z[3]; } }); return { c: c, ig: g, pl: o }; })
+        .filter(function (x) { return x.ig >= MIN_H && noProc(x.c.p) && hierOk(reg[x.c.f] || {}); });
+      if (!cs.length) return "";
+      var top = cs.map(function (x) { var p = pc(x.pl, x.ig); return { nome: x.c.n.toLowerCase(), cap: 1, sub: (x.c.po || x.c.p).toLowerCase() + " · frota " + (x.c.fo || x.c.f), a: p, vt: num(p, 1) + "%",
+        s1: num(x.pl, 0) + " h ociosas de " + num(x.ig, 0) + " h de ignição", s2: p > metaO ? num(p - metaO, 1) + " p.p. acima da meta" : "dentro da meta", rp: num(x.pl, 0) + " h ociosas de " + num(x.ig, 0) + " h" }; })
+        .sort(function (a, b) { return b.a - a.a; }).slice(0, 10);
+      return '<div class="ind-pods com-c ind-pods-o">' + podio("Colaboradores com mais motor ocioso", "Horas paradas com motor ligado ÷ horas de ignição de cada colaborador (Boletim do Motorista), só na frota leve. Meta " + num(metaO, 0) + "%. " + num(cs.length, 0) + " colaboradores com " + num(MIN_H, 0) + " h ou mais de ignição. Visível só para você.", top) + "</div>";
+    })();
     var procO = '<section class="card ind-uo"><h3>Ociosidade por processo</h3><p class="cs">% do tempo de motor ligado parado. A linha é a meta (' + num(metaO, 0) + "%).</p><ul>" + pO.map(function (x) {
       var on = fil_.processo === x.p;
       return '<li><button type="button" data-ind-proc="' + esc(on ? "" : x.p) + '" class="' + (on ? "on" : "") + '" aria-pressed="' + on + '"><span class="n cap">' + esc(x.p.toLowerCase()) + '</span><span class="tr"><i class="' + (x.v > metaO ? "ruim" : "bom") + '" style="width:' + (x.v / mxO * 100).toFixed(1) + '%"></i><u style="left:' + (metaO / mxO * 100).toFixed(1) + '%"></u></span>' +
@@ -1923,7 +1936,7 @@ window.iniciarPainel = function (D) {
       }).join("") + "</tbody></table></div></section>";
     return filtros + '<h2 class="ind-sec">Ocorrências por km rodado</h2>' + kpis + podios + // "Por processo" e "Ranking por frota" retirados por enquanto (04/12/2026); procH e rank continuam calculados
 
-      '<h2 class="ind-sec">Ociosidade da frota leve</h2>' + kpO + '<div class="ind-g">' + procO + rankO + "</div>";
+      '<h2 class="ind-sec">Ociosidade da frota leve</h2>' + kpO + podO + '<div class="ind-g">' + procO + rankO + "</div>";
   }
 
   function abaIndicadoresFic() {

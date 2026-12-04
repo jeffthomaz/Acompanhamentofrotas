@@ -658,6 +658,19 @@ def colab_privado(D, base_dir):
     if not os.path.exists(cam) or "comportamento" not in D: return None
     B=json.load(gzip.open(cam,"rt",encoding="utf-8")); c=B["colunas"]
     iN,iV,iI,iF,iD=c.index("MOTORISTA"),c.index("VEICULOS"),c.index("DATA/HORA INICIO"),c.index("DATA/HORA FIM"),c.index("DISTÂNCIA PERCORRIDA")
+    # Ociosidade por colaborador (04/12/2026): só frota leve (as de D["motorOcioso"]["veiculos"]) e só veículos que já
+    # informaram algum "PARADO LIGADO" no ano (os que nunca informam dariam 0% falso).
+    iG,iPL=c.index("TEMPO IGNIÇÃO LIGADA"),c.index("PARADO LIGADO")
+    def _h(v):
+        try: a_=[int(x) for x in str(v).split(":")]; return a_[0]+a_[1]/60+a_[2]/3600
+        except (ValueError,IndexError): return 0.0
+    leve={str(v.get("id")) for v in D.get("motorOcioso",{}).get("veiculos",[])}
+    com_pl=set()
+    for l in B["linhas"]:
+        if _h(l[iPL])>0:
+            for x in l[iV].split(","):
+                if x.strip(): com_pl.add(norm(x.split("-")[0]).upper())
+    ocio=collections.defaultdict(lambda: collections.defaultdict(lambda: [0.0,0.0])); igf=collections.defaultdict(collections.Counter)
     P=lambda s: _dt_colab.datetime.strptime(s.strip(),"%d/%m/%y %H:%M:%S")
     viag=collections.defaultdict(list); km=collections.defaultdict(lambda: collections.defaultdict(float)); kmf=collections.defaultdict(collections.Counter)
     for l in B["linhas"]:
@@ -669,6 +682,10 @@ def colab_privado(D, base_dir):
         except ValueError: d=0.0
         fr=[norm(x.split("-")[0]).upper() for x in l[iV].split(",") if x.strip()]
         km[n][a.strftime("%Y-%m")]+=d
+        fl=[f for f in fr if f in leve and f in com_pl]
+        if fl and fr:
+            q=len(fl)/len(fr); z=ocio[n][a.strftime("%Y-%m")]; z[0]+=_h(l[iG])*q; z[1]+=_h(l[iPL])*q
+            for f in fl: igf[n][f]+=_h(l[iG])/len(fl)
         for f in fr:
             viag[f].append((a,b,n)); kmf[n][f]+=d/len(fr)
     for f in viag: viag[f].sort()
@@ -693,8 +710,10 @@ def colab_privado(D, base_dir):
     out=[]
     for n in km:
         f=kmf[n].most_common(1)[0][0] if kmf[n] else ""
-        ms=sorted(set(km[n])|set(oc[n]))
-        out.append({"n":n,"f":f,"p":(reg.get(f) or {}).get("processo","SEM PROCESSO"),"m":{m:[round(km[n].get(m,0),1),oc[n].get(m,0)] for m in ms}})
+        ms=sorted(set(km[n])|set(oc[n])|set(ocio[n]))
+        fo=igf[n].most_common(1)[0][0] if igf[n] else ""
+        ex={"fo":fo,"po":(reg.get(fo) or {}).get("processo","SEM PROCESSO")} if fo and fo!=f else {}
+        out.append({**ex,"n":n,"f":f,"p":(reg.get(f) or {}).get("processo","SEM PROCESSO"),"m":{m:[round(km[n].get(m,0),1),oc[n].get(m,0)]+([round(ocio[n][m][0],2),round(ocio[n][m][1],2)] if m in ocio[n] else []) for m in ms}})
     return {"colab":out,"atrib":[com,sem]}
 
 
