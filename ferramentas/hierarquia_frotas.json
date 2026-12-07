@@ -925,6 +925,17 @@
   "40923": {
    "gerente": "Marcos Rodrigues",
    "gestor": "André"
+  },
+  "40815": {
+   "gerente": "Fábio Pozzi",
+   "gestor": "Patrick"
+  },
+  "30113": {
+   "gerente": "Fábio Pozzi",
+   "gestor": "Carlos Alberto"
+  },
+  "30066": {
+   "gerente": "Otto"
   }
  },
  "gerente_por_coordenador": {
