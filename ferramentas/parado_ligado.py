@@ -10,10 +10,12 @@ Regras:
 - alertas seguidos do mesmo colaborador, na mesma frota, com até GAP_MIN minutos entre o fim de um e o
   início do outro, viram uma ocorrência só: começa no primeiro, o tempo é a soma das durações e conta
   quantos alertas foram juntados. "Sem identificação" só junta com "Sem identificação".
-- o nome do motorista é usado só para juntar: não vai para o dados-fonte.json nem para o painel.
+- o motorista aparece no painel só como primeiro nome + iniciais (ex.: "Jose F. S."), pedido em 07/12/2026;
+  o nome completo fica só na base privada (permanencia_base.json), para juntar os alertas.
 
 D["paradoLigado"] = {fonte, inicio, fim, gapMin, locais: [nome], veiculos: {frota: {placa, grupo, processo, responsavel}},
-                     ev: [[frota, "AAAA-MM-DD", "HH:MM", segundos, lat, lon, i_local, n_alertas, segundos_do_inicio_ao_fim]]}
+                     mot: [nome abreviado], ev: [[frota, "AAAA-MM-DD", "HH:MM", segundos, lat, lon, i_local, n_alertas,
+                     segundos_do_inicio_ao_fim, i_mot]]}
 """
 import datetime as dt
 import re
@@ -43,6 +45,18 @@ def _mot(s):
     return "" if not s or s.startswith("SEM IDENT") or s in ("-", "DESCONHECIDO") else s
 
 
+PARTICULAS = {"DA", "DE", "DO", "DAS", "DOS", "E", "D"}
+
+
+def abreviar(nome):
+    """'JOSÉ FELIPE DOS SANTOS' -> 'José F. S.'; vazio -> 'Sem identificação'."""
+    p = [x for x in str(nome or "").replace(".", " ").split() if x]
+    if not p or _mot(nome) == "":
+        return "Sem identificação"
+    resto = [x[0].upper() + "." for x in p[1:] if x.upper() not in PARTICULAS]
+    return " ".join([p[0][:1].upper() + p[0][1:].lower()] + resto)
+
+
 def linha(r):
     """Linha do CSV (dict) -> registro guardado na base, ou None se não serve."""
     if (r.get("TIPO") or "").strip().upper() != TIPO:
@@ -61,7 +75,7 @@ def linha(r):
     local = classifica(cerca)[0] if cerca else (classifica(ponto)[0] if ponto else "")
     if not local:
         local = ", ".join(x for x in (limpo(r.get("LOGRADOURO")), limpo(r.get("CIDADE"))) if x) or "Sem referência"
-    return {"f": f, "placa": (r.get("PLACA") or "").strip(), "grupo": (r.get("GRUPO") or "").strip(), "mot": _mot(r.get("MOTORISTA")),
+    return {"f": f, "placa": (r.get("PLACA") or "").strip(), "grupo": (r.get("GRUPO") or "").strip(), "mot": _mot(r.get("MOTORISTA")), "mo": abreviar(r.get("MOTORISTA")),
             "d": "%s-%s-%s" % (aa, mm, dd), "h": (r.get("HORA") or "").strip()[:8], "dur": _seg(r.get("DURACAO")),
             "lat": round(lat, 6), "lon": round(lon, 6), "local": local}
 
@@ -95,7 +109,7 @@ def montar(rows, D, proc=None, resp=None):
     if not U:
         D.pop("paradoLigado", None)
         return 0
-    locais, li, veic = [], {}, {}
+    locais, li, veic, mots, mi = [], {}, {}, [], {}
     ev = []
     for u in sorted(U, key=lambda u: u["ini"]):
         if u["local"] not in li:
@@ -104,8 +118,11 @@ def montar(rows, D, proc=None, resp=None):
                                     "responsavel": resp.get(u["f"], "")})
         if not v["placa"] and u["placa"]:
             v["placa"] = u["placa"]
+        mo = u.get("mo") or (abreviar(u["mot"]) if u["mot"] else "Sem identificação")
+        if mo not in mi:
+            mi[mo] = len(mots); mots.append(mo)
         ev.append([u["f"], u["d"], u["h"][:5], u["dur"], u["lat"], u["lon"], li[u["local"]], u["n"],
-                   int((u["fim"] - u["ini"]).total_seconds())])
+                   int((u["fim"] - u["ini"]).total_seconds()), mi[mo]])
     D["paradoLigado"] = {"fonte": "Base bruta de alertas (Historico_Alertas), alerta PARADO_LIGADO", "inicio": ev[0][1], "fim": ev[-1][1],
-                         "gapMin": GAP_MIN, "locais": locais, "veiculos": veic, "ev": ev}
+                         "gapMin": GAP_MIN, "locais": locais, "veiculos": veic, "mot": mots, "ev": ev}
     return len(ev)

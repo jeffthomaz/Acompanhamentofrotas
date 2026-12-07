@@ -805,7 +805,8 @@ window.iniciarPainel = function (D) {
 
   // ---------- Motor ligado parado com local (alerta PARADO_LIGADO, desde 02/12/2026; seção desde 07/12/2026) ----------
   // Mapa com os locais e quadro com as ocorrências. Alertas seguidos do mesmo colaborador na mesma frota, com até
-  // D.paradoLigado.gapMin minutos entre eles, já chegam juntados (ferramentas/parado_ligado.py). Sem nome de motorista.
+  // D.paradoLigado.gapMin minutos entre eles, já chegam juntados (ferramentas/parado_ligado.py). O colaborador aparece só
+  // como primeiro nome + iniciais (D.paradoLigado.mot), pedido em 07/12/2026.
   var pl = { grupo: "leves", mapa: null, marcas: [], lista: [], refit: true, vista: null, base: "sat" };
   function plCor(seg) { var m = seg / 60; return m >= 60 ? "#C23B2B" : m >= 30 ? "#E2701B" : m >= 15 ? "#E9A800" : "#3E9B34"; }
   function plTempo(seg) { var m = Math.round(seg / 60); return m >= 60 ? Math.floor(m / 60) + " h " + (m % 60 ? pad2(m % 60) + " min" : "") : m + " min"; }
@@ -832,10 +833,10 @@ window.iniciarPainel = function (D) {
     // Só frota leve (07/12/2026, pedido do usuário): os botões Todas/Leve/Pesada saíram; pl.grupo fica "leves".
     var chips = "";
     var foraPer = fO && !fO.todo && fO.ate < Q.inicio;
-    var lista = pl.lista.length ? '<div class="rolagem alta"><table class="pl-tab"><thead><tr><th>Frota</th><th>Local</th><th>Início</th><th class="num">Tempo</th></tr></thead><tbody>' +
+    var lista = pl.lista.length ? '<div class="rolagem alta"><table class="pl-tab"><thead><tr><th>Frota</th><th>Colaborador</th><th>Local</th><th>Início</th><th class="num">Tempo</th></tr></thead><tbody>' +
       pl.lista.slice(0, 300).map(function (x, k) {
         var e = x.e, v = Q.veiculos[e[0]] || {};
-        return '<tr data-pl="' + x.i + '" tabindex="0" title="Ver no mapa"><td><b>' + esc(e[0]) + "</b><small>" + esc((v.processo || "").toLowerCase()) + "</small></td><td>" + esc(Q.locais[e[6]] || "") +
+        return '<tr data-pl="' + x.i + '" tabindex="0" title="Ver no mapa"><td><b>' + esc(e[0]) + "</b><small>" + esc((v.processo || "").toLowerCase()) + "</small></td><td>" + esc((Q.mot || [])[e[9]] || "") + "</td><td>" + esc(Q.locais[e[6]] || "") +
           "</td><td>" + dd(e[1]) + " " + e[2] + '</td><td class="num"><b style="color:' + plCor(e[3]) + '">' + plTempo(e[3]) + "</b>" + (e[7] > 1 ? '<small title="Alertas seguidos juntados">' + e[7] + " alertas</small>" : "") + "</td></tr>";
       }).join("") + "</tbody></table></div>" + (pl.lista.length > 300 ? '<p class="mo-nota">Mostrando as 300 mais longas de ' + num(pl.lista.length, 0) + ".</p>" : "")
       : '<p class="mo-nota">' + (foraPer ? "Os alertas de motor ligado parado começaram em " + dd(Q.inicio) + ". Escolha um período a partir dessa data." : "Nenhuma ocorrência com os filtros escolhidos.") + "</p>";
@@ -869,7 +870,7 @@ window.iniciarPainel = function (D) {
     pl.lista.slice().reverse().forEach(function (x) { // as mais longas por cima
       var e = x.e, v = Q.veiculos[e[0]] || {};
       pl.marcas[x.i] = L.circleMarker([e[4], e[5]], { radius: 4 + Math.sqrt(e[3] / mx) * 12, color: "#16251E", weight: 1, fillColor: plCor(e[3]), fillOpacity: .8 })
-        .bindPopup("<b>Frota " + esc(e[0]) + "</b>" + (v.processo ? " · " + esc(v.processo.toLowerCase()) : "") + "<br>" + esc(Q.locais[e[6]] || "") + "<br>" + dd(e[1]) + " às " + e[2] + "<br>Parado ligado: <b>" + plTempo(e[3]) + "</b>" +
+        .bindPopup("<b>Frota " + esc(e[0]) + "</b>" + (v.processo ? " · " + esc(v.processo.toLowerCase()) : "") + ((Q.mot || [])[e[9]] ? "<br>" + esc(Q.mot[e[9]]) : "") + "<br>" + esc(Q.locais[e[6]] || "") + "<br>" + dd(e[1]) + " às " + e[2] + "<br>Parado ligado: <b>" + plTempo(e[3]) + "</b>" +
           (e[7] > 1 ? "<br>" + e[7] + " alertas seguidos juntados (de " + e[2] + " a " + plFim(e) + ")" : ""))
         .addTo(mapa);
     });
