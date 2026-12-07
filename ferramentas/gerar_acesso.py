@@ -770,10 +770,19 @@ def com_mapa(dados, chave_b64):
     return dados
 
 
+def nomes_pacote(D):
+    """Tira de D os nomes abreviados do motor ligado parado (D["paradoLigado"]["mot"]) e devolve-os para o pacote
+    "nomes" (07/12/2026): ficam fora do pacote do grupo e só abrem para quem tem o flag fp."""
+    Q = D.get("paradoLigado") or {}
+    mot = Q.pop("mot", None)
+    return {"pl": mot} if mot else None
+
+
 def so_dados(chaves_json, fonte, saida):
     """Modo --dados: regera só os dados dos grupos com as chaves guardadas (usuários e senhas iguais)."""
     C = json.load(open(chaves_json, encoding="utf-8"))
     D = preparar(fonte)
+    nm = nomes_pacote(D)
     km = mapa_talhoes(fonte, saida, C.get("mapa"))
     if km and km != C.get("mapa"):  # primeira vez com talhões: guarda a chave do mapa junto das chaves dos grupos
         C["mapa"] = km
@@ -785,6 +794,8 @@ def so_dados(chaves_json, fonte, saida):
                                json.dumps(com_mapa(recorte(D, None if g["procs"] is None else frozenset(g["procs"])), km), ensure_ascii=False).encode(), "dados:" + gid)
                    for gid, g in C["chaves"].items()},
     }
+    if C.get("nomes") and nm:  # nomes abreviados do motor ligado parado, só de quem tem o flag fp (u["nk"])
+        pacote["nomes"] = cifrar(base64.b64decode(C["nomes"]), json.dumps(nm, ensure_ascii=False).encode(), "nomes")
     if C.get("privado"):  # pacote só de quem tem o flag "in" (nomes de colaboradores)
         pv = colab_privado(D, os.path.dirname(os.path.abspath(fonte)))
         if pv:
@@ -807,12 +818,25 @@ def main(cad, fonte, saida):
 
     token = token_atualizar(fonte)
     autorizados = 0
+    # Chaves anteriores (07/12/2026): refazer as senhas mantém as chaves dos grupos, do privado, do mapa e dos nomes,
+    # então quem já está logado continua logado (a sessão guarda a chave do grupo).
+    try:
+        ANT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(fonte)), "chaves_grupos.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        ANT = {}
+    # Nomes de colaboradores abreviados (motor ligado parado) só para quem tem o flag fp (frotas_paradas_usuarios.json):
+    # uma chave, embrulhada com a senha de cada um desses usuários (u["nk"]), igual ao pacote privado.
+    try:
+        npl = {id_usuario(l) for l in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "frotas_paradas_usuarios.json"), encoding="utf-8"))["usuarios"]}
+    except (OSError, ValueError, KeyError):
+        npl = set()
+    chave_nm = base64.b64decode(ANT["nomes"]) if ANT.get("nomes") else AESGCM.generate_key(256)
     # Chave do pacote privado (nomes de colaboradores, aba Indicadores): uma só, embrulhada com a senha de cada usuário com flag "in".
     try:
         inl = {id_usuario(l) for l in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "indicadores_usuarios.json"), encoding="utf-8"))["usuarios"]}
     except (OSError, ValueError, KeyError):
         inl = set()
-    chave_pv = AESGCM.generate_key(256)
+    chave_pv = base64.b64decode(ANT["privado"]) if ANT.get("privado") else AESGCM.generate_key(256)
     for n, u, p, s, atu in ler_cadastros(cad):
         if not u:
             continue
@@ -834,7 +858,8 @@ def main(cad, fonte, saida):
                 continue
         gid = "todos" if procs is None else hashlib.sha256("|".join(sorted(procs)).encode()).hexdigest()[:16]
         if gid not in grupos:
-            grupos[gid] = {"chave": AESGCM.generate_key(256), "procs": procs}
+            velha = (ANT.get("chaves") or {}).get(gid)
+            grupos[gid] = {"chave": base64.b64decode(velha["chave"]) if velha else AESGCM.generate_key(256), "procs": procs}
         uid = id_usuario(u)
         if uid in usuarios:
             avisos.append("linha %d (%s): usuário repetido, mantido o primeiro" % (n, u)); continue
@@ -843,6 +868,8 @@ def main(cad, fonte, saida):
         usuarios[uid] = {"g": gid, "sal": b64(sal), **cifrar(kek, grupos[gid]["chave"], "chave:" + uid)}
         if uid in inl:
             usuarios[uid]["pk"] = cifrar(kek, chave_pv, "pk:" + uid)
+        if uid in npl:
+            usuarios[uid]["nk"] = cifrar(kek, chave_nm, "nk:" + uid)
         if atu and token:
             usuarios[uid]["t"] = cifrar(kek, token.encode(), "token:" + uid)
             autorizados += 1
@@ -854,6 +881,7 @@ def main(cad, fonte, saida):
     except (OSError, ValueError):
         km_ant = None
     km = mapa_talhoes(fonte, saida, km_ant)
+    nm = nomes_pacote(D)
     pacote = {
         "v": 1, "iter": ITERACOES, "gerado": datetime.now().strftime("%d/%m/%Y %H:%M"),
         "usuarios": marcar_apresentacao(usuarios),
@@ -866,7 +894,10 @@ def main(cad, fonte, saida):
     pv = colab_privado(D, os.path.dirname(os.path.abspath(fonte)))
     if pv and inl:
         pacote["privado"] = cifrar(chave_pv, json.dumps(pv, ensure_ascii=False).encode(), "privado")
-    json.dump({"usuarios": usuarios, "chaves": chaves, "privado": b64(chave_pv) if inl else None, "mapa": km}, open(os.path.join(os.path.dirname(os.path.abspath(fonte)), "chaves_grupos.json"), "w", encoding="utf-8"))
+    if nm and npl:
+        pacote["nomes"] = cifrar(chave_nm, json.dumps(nm, ensure_ascii=False).encode(), "nomes")
+    json.dump({"usuarios": usuarios, "chaves": chaves, "privado": b64(chave_pv) if inl else None, "mapa": km,
+               "nomes": b64(chave_nm) if npl else None}, open(os.path.join(os.path.dirname(os.path.abspath(fonte)), "chaves_grupos.json"), "w", encoding="utf-8"))
     escrever(saida, pacote)
     print("%d usuário(s), %d grupo(s), %d com botão Atualizar -> %s" % (len(usuarios), len(grupos), autorizados, saida))
     for a in avisos:
