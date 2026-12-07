@@ -746,15 +746,43 @@ def colab_privado(D, base_dir):
     return {"colab":out,"atrib":[com,sem]}
 
 
+def mapa_talhoes(fonte, saida, chave_b64):
+    """Talhões e fazendas (Solinftec) para os mapas, 07/12/2026. A base PRIVADA tem talhoes.json.gz (ferramentas/talhoes.py);
+    aqui ele é cifrado com a chave "mapa" em talhoes.js, ao lado do acesso.js, e a chave vai dentro do pacote de cada grupo
+    (D["mapaChave"]): sem login não se abre. Só regrava o talhoes.js quando o arquivo ou a chave mudam (o mesmo conteúdo não
+    gera commit novo). Devolve a chave (base64) ou None se não há talhões."""
+    org = os.path.join(os.path.dirname(os.path.abspath(fonte)), "talhoes.json.gz")
+    if not os.path.exists(org):
+        return None
+    chave_b64 = chave_b64 or b64(AESGCM.generate_key(256))
+    bruto = open(org, "rb").read()
+    h = hashlib.sha256(bruto + chave_b64.encode()).hexdigest()[:16]
+    destino = os.path.join(os.path.dirname(os.path.abspath(saida)), "talhoes.js")
+    if not (os.path.exists(destino) and open(destino, encoding="utf-8").read(40).startswith("/*h:" + h + "*/")):
+        with open(destino, "w", encoding="utf-8") as f:
+            f.write("/*h:" + h + "*/window.TALHOES=" + json.dumps(cifrar(base64.b64decode(chave_b64), bruto, "talhoes")) + ";\n")
+    return chave_b64
+
+
+def com_mapa(dados, chave_b64):
+    if chave_b64:
+        dados["mapaChave"] = chave_b64
+    return dados
+
+
 def so_dados(chaves_json, fonte, saida):
     """Modo --dados: regera só os dados dos grupos com as chaves guardadas (usuários e senhas iguais)."""
     C = json.load(open(chaves_json, encoding="utf-8"))
     D = preparar(fonte)
+    km = mapa_talhoes(fonte, saida, C.get("mapa"))
+    if km and km != C.get("mapa"):  # primeira vez com talhões: guarda a chave do mapa junto das chaves dos grupos
+        C["mapa"] = km
+        json.dump(C, open(chaves_json, "w", encoding="utf-8"))
     pacote = {
         "v": 1, "iter": ITERACOES, "gerado": datetime.now().strftime("%d/%m/%Y %H:%M"),
         "usuarios": marcar_apresentacao(C["usuarios"]),
         "grupos": {gid: cifrar(base64.b64decode(g["chave"]),
-                               json.dumps(recorte(D, None if g["procs"] is None else frozenset(g["procs"])), ensure_ascii=False).encode(), "dados:" + gid)
+                               json.dumps(com_mapa(recorte(D, None if g["procs"] is None else frozenset(g["procs"])), km), ensure_ascii=False).encode(), "dados:" + gid)
                    for gid, g in C["chaves"].items()},
     }
     if C.get("privado"):  # pacote só de quem tem o flag "in" (nomes de colaboradores)
@@ -821,10 +849,15 @@ def main(cad, fonte, saida):
         elif atu:
             avisos.append("linha %d (%s): ATUALIZA=SIM, mas não há token do GitHub (token_atualizar.txt); botão não aparece" % (n, u))
 
+    try:  # a chave do mapa continua a mesma quando as senhas são refeitas
+        km_ant = json.load(open(os.path.join(os.path.dirname(os.path.abspath(fonte)), "chaves_grupos.json"), encoding="utf-8")).get("mapa")
+    except (OSError, ValueError):
+        km_ant = None
+    km = mapa_talhoes(fonte, saida, km_ant)
     pacote = {
         "v": 1, "iter": ITERACOES, "gerado": datetime.now().strftime("%d/%m/%Y %H:%M"),
         "usuarios": marcar_apresentacao(usuarios),
-        "grupos": {gid: cifrar(g["chave"], json.dumps(recorte(D, g["procs"]), ensure_ascii=False).encode(), "dados:" + gid)
+        "grupos": {gid: cifrar(g["chave"], json.dumps(com_mapa(recorte(D, g["procs"]), km), ensure_ascii=False).encode(), "dados:" + gid)
                    for gid, g in grupos.items()},
     }
     # Chaves dos grupos para o modo --dados (atualização pelo botão, sem as senhas).
@@ -833,7 +866,7 @@ def main(cad, fonte, saida):
     pv = colab_privado(D, os.path.dirname(os.path.abspath(fonte)))
     if pv and inl:
         pacote["privado"] = cifrar(chave_pv, json.dumps(pv, ensure_ascii=False).encode(), "privado")
-    json.dump({"usuarios": usuarios, "chaves": chaves, "privado": b64(chave_pv) if inl else None}, open(os.path.join(os.path.dirname(os.path.abspath(fonte)), "chaves_grupos.json"), "w", encoding="utf-8"))
+    json.dump({"usuarios": usuarios, "chaves": chaves, "privado": b64(chave_pv) if inl else None, "mapa": km}, open(os.path.join(os.path.dirname(os.path.abspath(fonte)), "chaves_grupos.json"), "w", encoding="utf-8"))
     escrever(saida, pacote)
     print("%d usuário(s), %d grupo(s), %d com botão Atualizar -> %s" % (len(usuarios), len(grupos), autorizados, saida))
     for a in avisos:

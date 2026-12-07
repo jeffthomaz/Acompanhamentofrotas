@@ -542,7 +542,7 @@ window.iniciarPainel = function (D) {
     var ruas = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" });
     var sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagens &copy; Esri" });
     (cm.base === "sat" ? sat : ruas).addTo(mapa);
-    L.control.layers({ "Mapa": ruas, "Satélite": sat }, null, { position: "topright" }).addTo(mapa);
+    camadaTalhoes(mapa, L.control.layers({ "Mapa": ruas, "Satélite": sat }, null, { position: "topright" }).addTo(mapa));
     mapa.on("baselayerchange", function (e) { cm.base = e.layer === sat ? "sat" : "ruas"; });
     mapa.on("focus", function () { mapa.scrollWheelZoom.enable(); });
     mapa.on("blur", function () { mapa.scrollWheelZoom.disable(); });
@@ -754,6 +754,54 @@ window.iniciarPainel = function (D) {
     return filtros + painelMO + secaoParado(selPer || fO) + secoes; // sem a área "Atualizar a aba Motor ocioso" (pedido em 20/11/2026: a atualização é pelo botão Atualizar dados)
   }
 
+  // ---------- Talhões e fazendas (shapefile Solinftec), 07/12/2026 ----------
+  // talhoes.js vem cifrado (AES-GCM, conteúdo gzip); a chave chega no pacote do grupo (D.mapaChave), então só abre depois
+  // do login. Carrega uma vez, quando o primeiro mapa aparece, e entra em todos os mapas como camada "Talhões" (ligada),
+  // num painel abaixo dos pontos, para não atrapalhar o clique nos círculos.
+  var TL = { prom: null };
+  function carregarTalhoes() {
+    if (TL.prom) return TL.prom;
+    if (!D.mapaChave || !window.crypto || !crypto.subtle || typeof DecompressionStream === "undefined") return (TL.prom = Promise.resolve(null));
+    var u8 = function (b) { var s = atob(b), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
+    TL.prom = new Promise(function (ok) {
+      if (window.TALHOES) return ok();
+      var sc = document.createElement("script"), v = (document.querySelector('script[src*="app.js"]') || {}).src || "";
+      sc.src = "talhoes.js" + (v.indexOf("?") >= 0 ? v.slice(v.indexOf("?")) : ""); sc.onload = ok; sc.onerror = function () { ok(); };
+      document.head.appendChild(sc);
+    }).then(function () {
+      var T = window.TALHOES; if (!T) return null;
+      return crypto.subtle.importKey("raw", u8(D.mapaChave), "AES-GCM", false, ["decrypt"]).then(function (k) {
+        return crypto.subtle.decrypt({ name: "AES-GCM", iv: u8(T.iv), additionalData: new TextEncoder().encode("talhoes") }, k, u8(T.ct));
+      }).then(function (buf) {
+        return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+      }).then(function (J) {
+        J.t.forEach(function (r) {
+          for (var i = 5; i < r.length; i++) {
+            var f = r[i], x = f[0], y = f[1], pts = [[y / 1e5, x / 1e5]];
+            for (var j = 2; j < f.length; j += 2) { x += f[j]; y += f[j + 1]; pts.push([y / 1e5, x / 1e5]); }
+            r[i] = pts;
+          }
+        });
+        return J;
+      });
+    }).catch(function () { return null; });
+    return TL.prom;
+  }
+  function camadaTalhoes(mapa, ctrl) {
+    carregarTalhoes().then(function (J) {
+      if (!J || !mapa.getContainer().isConnected) return;
+      if (!mapa.getPane("talhoes")) { var pn = mapa.createPane("talhoes"); pn.style.zIndex = 350; }
+      var rend = L.canvas({ pane: "talhoes", padding: .3 }), g = L.layerGroup();
+      J.t.forEach(function (r) {
+        L.polygon(r.slice(5), { renderer: rend, pane: "talhoes", color: "#F2C230", weight: 1, opacity: .85, fillColor: "#F2C230", fillOpacity: .05 })
+          .bindTooltip("<b>" + esc(r[2]) + "</b>" + (r[1] ? " (" + esc(r[1]) + ")" : "") + "<br>Talhão " + esc(r[3]) + (r[4] ? " · " + num(r[4], 1) + " ha" : "") + (r[0] ? " · zona " + esc(r[0]) : ""), { sticky: true, direction: "top" })
+          .addTo(g);
+      });
+      g.addTo(mapa);
+      ctrl.addOverlay(g, "Talhões (Solinftec)");
+    });
+  }
+
   // ---------- Motor ligado parado com local (alerta PARADO_LIGADO, desde 02/12/2026; seção desde 07/12/2026) ----------
   // Mapa com os locais e quadro com as ocorrências. Alertas seguidos do mesmo colaborador na mesma frota, com até
   // D.paradoLigado.gapMin minutos entre eles, já chegam juntados (ferramentas/parado_ligado.py). Sem nome de motorista.
@@ -811,7 +859,7 @@ window.iniciarPainel = function (D) {
     var ruas = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" });
     var sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagens &copy; Esri" });
     (pl.base === "sat" ? sat : ruas).addTo(mapa);
-    L.control.layers({ "Mapa": ruas, "Satélite": sat }, null, { position: "topright" }).addTo(mapa);
+    camadaTalhoes(mapa, L.control.layers({ "Mapa": ruas, "Satélite": sat }, null, { position: "topright" }).addTo(mapa));
     mapa.on("baselayerchange", function (e) { pl.base = e.layer === sat ? "sat" : "ruas"; });
     mapa.on("focus", function () { mapa.scrollWheelZoom.enable(); });
     mapa.on("blur", function () { mapa.scrollWheelZoom.disable(); });
@@ -992,7 +1040,7 @@ window.iniciarPainel = function (D) {
     var ruas = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" });
     var sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagens &copy; Esri" });
     (pm.base === "sat" ? sat : ruas).addTo(mapa);
-    L.control.layers({ "Mapa": ruas, "Satélite": sat }, null, { position: "topright" }).addTo(mapa);
+    camadaTalhoes(mapa, L.control.layers({ "Mapa": ruas, "Satélite": sat }, null, { position: "topright" }).addTo(mapa));
     mapa.on("baselayerchange", function (e) { pm.base = e.layer === sat ? "sat" : "ruas"; });
     mapa.on("focus", function () { mapa.scrollWheelZoom.enable(); });
     mapa.on("blur", function () { mapa.scrollWheelZoom.disable(); });
@@ -1840,7 +1888,7 @@ window.iniciarPainel = function (D) {
     var ruas = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" });
     var sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagens &copy; Esri" });
     sat.addTo(mapa);
-    L.control.layers({ "Satélite": sat, "Mapa": ruas }, null, { position: "topright" }).addTo(mapa);
+    camadaTalhoes(mapa, L.control.layers({ "Satélite": sat, "Mapa": ruas }, null, { position: "topright" }).addTo(mapa));
     mapa.on("focus", function () { mapa.scrollWheelZoom.enable(); }); mapa.on("blur", function () { mapa.scrollWheelZoom.disable(); });
     if (apm.pontos.length) camadaCalor(L, apm.pontos, 12).addTo(mapa);
     var mx = Math.max.apply(null, [1].concat(apm.locs.map(function (x) { return x.n; })));
