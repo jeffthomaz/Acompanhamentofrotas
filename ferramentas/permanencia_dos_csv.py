@@ -115,7 +115,8 @@ def main(pasta, destino, geral=False, assinaturas=None):
     montar(rows, destino, "Base bruta de alertas (Historico_Alertas), eventos de permanência em cerca e ponto")
     # Motor ligado parado com local (07/12/2026): mesmo dados-fonte, bloco paradoLigado.
     D = json.load(open(destino, encoding="utf-8"))
-    n = parado_ligado.montar([p for d in sorted(cache["parado"]) for p in cache["parado"][d]], D, proc, resp)
+    n = parado_ligado.montar([p for d in sorted(cache["parado"]) for p in cache["parado"][d]], D, proc, resp,
+                             os.path.join(os.path.dirname(os.path.abspath(destino)), "talhoes.json.gz"))
     json.dump(D, open(destino, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("%d ocorrência(s) de motor ligado parado (alertas seguidos juntados)" % n)
 

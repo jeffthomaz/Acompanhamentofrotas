@@ -10,6 +10,8 @@ Regras:
 - alertas seguidos do mesmo colaborador, na mesma frota, com até GAP_MIN minutos entre o fim de um e o
   início do outro, viram uma ocorrência só: começa no primeiro, o tempo é a soma das durações e conta
   quantos alertas foram juntados. "Sem identificação" só junta com "Sem identificação".
+- local (07/12/2026): se o ponto cai dentro de um talhão do shape da Solinftec (base/talhoes.json.gz, ferramentas/talhoes.py),
+  o local é "Fazenda (código) · talhão N"; fora dos talhões, fica a cerca, o ponto de referência ou a rua/cidade da base;
 - o motorista aparece no painel só como primeiro nome + iniciais (ex.: "Jose F. S."), pedido em 07/12/2026;
   o nome completo fica só na base privada (permanencia_base.json), para juntar os alertas.
 
@@ -18,6 +20,9 @@ D["paradoLigado"] = {fonte, inicio, fim, gapMin, locais: [nome], veiculos: {frot
                      segundos_do_inicio_ao_fim, i_mot]]}
 """
 import datetime as dt
+import gzip
+import json
+import os
 import re
 import unicodedata
 
@@ -103,9 +108,54 @@ def unificar(rows, gap_min=GAP_MIN):
     return out
 
 
-def montar(rows, D, proc=None, resp=None):
+class Talhoes:
+    """Acha o talhão de um ponto (lat, lon) no shape da Solinftec. Índice por grade de 0,02° para não testar todos."""
+    def __init__(self, caminho):
+        self.ok, self.g = False, {}
+        if not caminho or not os.path.exists(caminho):
+            return
+        J = json.load(gzip.open(caminho, "rt", encoding="utf-8"))
+        for r in J["t"]:
+            aneis = []
+            for f in r[5:]:
+                x, y, pts = f[0], f[1], [(f[0], f[1])]
+                for j in range(2, len(f), 2):
+                    x += f[j]; y += f[j + 1]; pts.append((x, y))
+                aneis.append([(a / 1e5, b / 1e5) for a, b in pts])
+            xs = [p[0] for a in aneis for p in a]; ys = [p[1] for a in aneis for p in a]
+            caixa = (min(xs), min(ys), max(xs), max(ys))
+            nome = (str(r[2]).strip().title() + (" (" + str(r[1]) + ")" if r[1] else "") + " · talhão " + str(r[3])).strip()
+            for gx in range(int(caixa[0] // .02), int(caixa[2] // .02) + 1):
+                for gy in range(int(caixa[1] // .02), int(caixa[3] // .02) + 1):
+                    self.g.setdefault((gx, gy), []).append((caixa, aneis, nome))
+        self.ok = True
+
+    @staticmethod
+    def _dentro(x, y, anel):
+        d = False
+        for (x1, y1), (x2, y2) in zip(anel, anel[1:] + anel[:1]):
+            if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+                d = not d
+        return d
+
+    def achar(self, lat, lon):
+        if not self.ok:
+            return None
+        for caixa, aneis, nome in self.g.get((int(lon // .02), int(lat // .02)), []):
+            if caixa[0] <= lon <= caixa[2] and caixa[1] <= lat <= caixa[3]:
+                if sum(self._dentro(lon, lat, a) for a in aneis) % 2:  # anéis internos (buracos) cancelam
+                    return nome
+        return None
+
+
+def montar(rows, D, proc=None, resp=None, talhoes=None):
     proc, resp = proc or {}, resp or {}
+    T = Talhoes(talhoes)
     U = unificar(rows)
+    for u in U:
+        t = T.achar(u["lat"], u["lon"])
+        if t:
+            u["local"] = t
     if not U:
         D.pop("paradoLigado", None)
         return 0
