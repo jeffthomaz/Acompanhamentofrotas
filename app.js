@@ -744,7 +744,14 @@ window.iniciarPainel = function (D) {
         '</ul><p class="mo-nota">Estimativa: ' + num(LH, 2) + " L por hora ociosa e R$ " + num(PRECO, 2) + " por litro de etanol (média da região de Minas).</p></section>" +
       // "Ações recomendadas" saiu (20/11/2026): fica só o quadro dos veículos menos usados.
       '<section class="card mo-card"><h3><span class="mo-ic">⏱</span> Veículos menos usados</h3>' + menosUsados + "</section></div>";
-    return filtros + painelMO + secaoParado(fO) + secoes; // sem a área "Atualizar a aba Motor ocioso" (pedido em 20/11/2026: a atualização é pelo botão Atualizar dados)
+    // O mapa do motor ligado parado segue também a barra clicada na evolução (dia ou semana), 07/12/2026.
+    var selPer = null;
+    if (xSel) {
+      var dm = String(xSel.faixa || xSel.r).match(/\d{2}\/\d{2}/g) || [], anoRef = ((m.diasIncluidos || []).slice().sort().pop() || "2026-12-31").slice(0, 4), mesRef = +(((m.diasIncluidos || []).slice().sort().pop() || "2026-12-31").slice(5, 7));
+      var iso = function (t) { var p = t.split("/"), a = +anoRef - (+p[1] > mesRef ? 1 : 0); return a + "-" + p[1] + "-" + p[0]; };
+      if (dm.length) selPer = { todo: false, de: iso(dm[0]), ate: iso(dm[dm.length - 1]), barra: true };
+    }
+    return filtros + painelMO + secaoParado(selPer || fO) + secoes; // sem a área "Atualizar a aba Motor ocioso" (pedido em 20/11/2026: a atualização é pelo botão Atualizar dados)
   }
 
   // ---------- Motor ligado parado com local (alerta PARADO_LIGADO, desde 02/12/2026; seção desde 07/12/2026) ----------
@@ -784,7 +791,7 @@ window.iniciarPainel = function (D) {
       }).join("") + "</tbody></table></div>" + (pl.lista.length > 300 ? '<p class="mo-nota">Mostrando as 300 mais longas de ' + num(pl.lista.length, 0) + ".</p>" : "")
       : '<p class="mo-nota">' + (foraPer ? "Os alertas de motor ligado parado começaram em " + dd(Q.inicio) + ". Escolha um período a partir dessa data." : "Nenhuma ocorrência com os filtros escolhidos.") + "</p>";
     return '<section class="sec pl-sec"><h2>Onde os motores ficaram ligados parados</h2>' +
-      '<p class="sub">Frota leve. Alertas de motor ligado parado (5 minutos ou mais), de ' + dd(Q.inicio) + " a " + dd(Q.fim) + ". Alertas seguidos do mesmo colaborador na mesma frota, com até " + Q.gapMin + " minutos entre um e outro, contam como uma ocorrência só, com os tempos somados.</p>" +
+      '<p class="sub">Frota leve. Alertas de motor ligado parado (5 minutos ou mais), de ' + dd(Q.inicio) + " a " + dd(Q.fim) + ". O mapa e o quadro seguem os filtros da aba (processo, gerente, coordenador, gestor e período) e a barra clicada na evolução" + (fO && fO.barra ? " (agora: " + dd(fO.de) + (fO.ate !== fO.de ? " a " + dd(fO.ate) : "") + ")" : "") + ". Alertas seguidos do mesmo colaborador na mesma frota, com até " + Q.gapMin + " minutos entre um e outro, contam como uma ocorrência só, com os tempos somados.</p>" +
       chips + '<div class="mc"><div class="mapa-g"><div class="mapa-esq"><section class="card mapa-card"><div id="mapa-pl" class="mapa" role="region" aria-label="Mapa dos locais de motor ligado parado"><p class="mapa-msg">Carregando mapa…</p></div>' +
       '<div class="pl-leg"><span><i style="background:#3E9B34"></i>até 15 min</span><span><i style="background:#E9A800"></i>15 a 30 min</span><span><i style="background:#E2701B"></i>30 a 60 min</span><span><i style="background:#C23B2B"></i>1 h ou mais</span><span class="pl-leg-t">o tamanho do círculo acompanha o tempo</span></div></section></div>' +
       '<div class="mapa-lado"><section class="card"><h3>Ocorrências <small>' + num(L0.length, 0) + " · " + horas(tot) + " · " + nf + " " + plural(nf, "frota", "frotas") + (junt ? " · " + junt + " " + plural(junt, "juntada", "juntadas") : "") + "</small></h3>" + lista + "</section></div></div></div></section>";
