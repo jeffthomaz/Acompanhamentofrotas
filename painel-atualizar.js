@@ -54,7 +54,9 @@
   var COLS_COMP = ["PLACA", "PREFIXO", "GRUPO", "TIPO", "LIMIAR", "EXCESSO", "DATA", "HORA", "RÓTULO", "ALERTA DESCONSIDERADO",
     "LATITUDE", "LONGITUDE", "CERCA ELETRÔNICA", "LOGRADOURO", "CIDADE", "PROCESSO", "GERENCIA", "GERÊNCIA", "ULTIMO_COMENTARIO"];
   var COLS_PERM = ["PLACA", "PREFIXO", "TIPO", "ALERTA DESCONSIDERADO", "DATA", "HORA", "PONTO_REFERENCIA", "CERCA ELETRÔNICA",
-    "CATEGORIA", "CIDADE", "RÓTULO", "LATITUDE", "LONGITUDE", "DURACAO"];
+    "CATEGORIA", "CIDADE", "RÓTULO", "LATITUDE", "LONGITUDE", "DURACAO", "GRUPO", "MOTORISTA", "LOGRADOURO"];
+  // MOTORISTA e LOGRADOURO (07/12/2026): só nos alertas PARADO_LIGADO, para juntar alertas seguidos do mesmo colaborador
+  // (ferramentas/parado_ligado.py). O nome fica na base privada; o painel não mostra. Nas permanências vão vazios.
   var COLS_LOC = ["VEÍCULO", "GRUPO DE VEÍCULO", "APELIDO", "ÚLTIMA CONEXÃO", "STATUS CONEXÃO", "STATUS"];
   var COLS_BOL = ["PLACA", "PREFIXO", "DIA", "TEMPO IGNIÇÃO LIGADA", "PARADO LIGADO"];
   var TIPOS_PERM = { PERMANENCIA_CERCA: 1, PERMANENCIA_PONTO: 1 };
@@ -393,13 +395,15 @@
   }
   async function alertas(arq) {
     var L = await lerCsv(arq), s = selecionar(L, COLS_PERM), r = [];
-    var iT = s.cab.indexOf("TIPO"), iC = s.cab.indexOf("CERCA ELETRÔNICA"), iP = s.cab.indexOf("PONTO_REFERENCIA");
+    var iT = s.cab.indexOf("TIPO"), iC = s.cab.indexOf("CERCA ELETRÔNICA"), iP = s.cab.indexOf("PONTO_REFERENCIA"), iM = s.cab.indexOf("MOTORISTA"), iL = s.cab.indexOf("LOGRADOURO");
     for (var k = 1; k < L.length; k++) {
       var x = L[k];
-      if (!TIPOS_PERM[chave(x[iT])]) continue;
+      var parado = chave(x[iT]) === "PARADO_LIGADO";
+      if (!TIPOS_PERM[chave(x[iT])] && !parado) continue;
       x = x.slice();
       var ponto = limpo(x[iP]), cerca = limpo(x[iC]);
-      if (chave(ponto).indexOf("LIBERAÇÃO") === 0 || chave(ponto).indexOf("LIBERACAO") === 0) continue;
+      if (!parado && (chave(ponto).indexOf("LIBERAÇÃO") === 0 || chave(ponto).indexOf("LIBERACAO") === 0)) continue;
+      if (!parado) { if (iM >= 0) x[iM] = ""; if (iL >= 0) x[iL] = ""; }
       if (await excluida(cerca)) continue;
       if (cerca) { x[iC] = classifica(cerca)[0]; x[iP] = ""; }
       else if (ponto) { x[iC] = ""; x[iP] = classifica(ponto)[0]; }

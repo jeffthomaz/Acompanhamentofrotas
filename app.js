@@ -744,8 +744,87 @@ window.iniciarPainel = function (D) {
         '</ul><p class="mo-nota">Estimativa: ' + num(LH, 2) + " L por hora ociosa e R$ " + num(PRECO, 2) + " por litro de etanol (média da região de Minas).</p></section>" +
       // "Ações recomendadas" saiu (20/11/2026): fica só o quadro dos veículos menos usados.
       '<section class="card mo-card"><h3><span class="mo-ic">⏱</span> Veículos menos usados</h3>' + menosUsados + "</section></div>";
-    return filtros + painelMO + secoes; // sem a área "Atualizar a aba Motor ocioso" (pedido em 20/11/2026: a atualização é pelo botão Atualizar dados)
+    return filtros + painelMO + secaoParado(fO) + secoes; // sem a área "Atualizar a aba Motor ocioso" (pedido em 20/11/2026: a atualização é pelo botão Atualizar dados)
   }
+
+  // ---------- Motor ligado parado com local (alerta PARADO_LIGADO, desde 02/12/2026; seção desde 07/12/2026) ----------
+  // Mapa com os locais e quadro com as ocorrências. Alertas seguidos do mesmo colaborador na mesma frota, com até
+  // D.paradoLigado.gapMin minutos entre eles, já chegam juntados (ferramentas/parado_ligado.py). Sem nome de motorista.
+  var pl = { grupo: "todas", mapa: null, marcas: [], lista: [], refit: true, vista: null, base: "ruas" };
+  function plCor(seg) { var m = seg / 60; return m >= 60 ? "#C23B2B" : m >= 30 ? "#E2701B" : m >= 15 ? "#E9A800" : "#3E9B34"; }
+  function plTempo(seg) { var m = Math.round(seg / 60); return m >= 60 ? Math.floor(m / 60) + " h " + (m % 60 ? pad2(m % 60) + " min" : "") : m + " min"; }
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function plFiltrados(fO) {
+    var Q = D.paradoLigado; if (!Q) return null;
+    var V = Q.veiculos, leve = function (f) { return /LEVE/i.test((V[f] || {}).grupo || ""); };
+    var de = fO && !fO.todo ? fO.de : "", ate = fO && !fO.todo ? fO.ate : "";
+    return Q.ev.map(function (e, i) { return { e: e, i: i }; }).filter(function (x) {
+      var e = x.e, v = V[e[0]] || {};
+      if (de && (e[1] < de || e[1] > ate)) return false;
+      if (fil_.processo && v.processo !== fil_.processo) return false;
+      if (!hierOk(v)) return false;
+      if (pl.grupo === "leves" && !leve(e[0])) return false;
+      if (pl.grupo === "pesadas" && leve(e[0])) return false;
+      return true;
+    });
+  }
+  function secaoParado(fO) {
+    var Q = D.paradoLigado; if (!Q) return "";
+    var L0 = plFiltrados(fO); pl.lista = L0.slice().sort(function (a, b) { return b.e[3] - a.e[3]; });
+    var tot = sum(L0, function (x) { return x.e[3]; }) / 3600, nf = unicos(L0.map(function (x) { return x.e[0]; })).length;
+    var junt = L0.filter(function (x) { return x.e[7] > 1; }).length;
+    var chips = '<div class="pl-chips" role="group" aria-label="Tipo de frota">' + [["todas", "Todas as frotas"], ["leves", "Frota leve"], ["pesadas", "Frota pesada"]].map(function (c) {
+      return '<button type="button" class="pl-chip" data-pl-grupo="' + c[0] + '" aria-pressed="' + (pl.grupo === c[0]) + '">' + c[1] + "</button>";
+    }).join("") + "</div>";
+    var foraPer = fO && !fO.todo && fO.ate < Q.inicio;
+    var lista = pl.lista.length ? '<div class="rolagem alta"><table class="pl-tab"><thead><tr><th>Frota</th><th>Local</th><th>Início</th><th class="num">Tempo</th></tr></thead><tbody>' +
+      pl.lista.slice(0, 300).map(function (x, k) {
+        var e = x.e, v = Q.veiculos[e[0]] || {};
+        return '<tr data-pl="' + x.i + '" tabindex="0" title="Ver no mapa"><td><b>' + esc(e[0]) + "</b><small>" + esc((v.processo || "").toLowerCase()) + "</small></td><td>" + esc(Q.locais[e[6]] || "") +
+          "</td><td>" + dd(e[1]) + " " + e[2] + '</td><td class="num"><b style="color:' + plCor(e[3]) + '">' + plTempo(e[3]) + "</b>" + (e[7] > 1 ? '<small title="Alertas seguidos juntados">' + e[7] + " alertas</small>" : "") + "</td></tr>";
+      }).join("") + "</tbody></table></div>" + (pl.lista.length > 300 ? '<p class="mo-nota">Mostrando as 300 mais longas de ' + num(pl.lista.length, 0) + ".</p>" : "")
+      : '<p class="mo-nota">' + (foraPer ? "Os alertas de motor ligado parado começaram em " + dd(Q.inicio) + ". Escolha um período a partir dessa data." : "Nenhuma ocorrência com os filtros escolhidos.") + "</p>";
+    return '<section class="sec pl-sec"><h2>Onde os motores ficaram ligados parados</h2>' +
+      '<p class="sub">Alertas de motor ligado parado (5 minutos ou mais), de ' + dd(Q.inicio) + " a " + dd(Q.fim) + ". Alertas seguidos do mesmo colaborador na mesma frota, com até " + Q.gapMin + " minutos entre um e outro, contam como uma ocorrência só, com os tempos somados.</p>" +
+      chips + '<div class="mc"><div class="mapa-g"><div class="mapa-esq"><section class="card mapa-card"><div id="mapa-pl" class="mapa" role="region" aria-label="Mapa dos locais de motor ligado parado"><p class="mapa-msg">Carregando mapa…</p></div>' +
+      '<div class="pl-leg"><span><i style="background:#3E9B34"></i>até 15 min</span><span><i style="background:#E9A800"></i>15 a 30 min</span><span><i style="background:#E2701B"></i>30 a 60 min</span><span><i style="background:#C23B2B"></i>1 h ou mais</span><span class="pl-leg-t">o tamanho do círculo acompanha o tempo</span></div></section></div>' +
+      '<div class="mapa-lado"><section class="card"><h3>Ocorrências <small>' + num(L0.length, 0) + " · " + horas(tot) + " · " + nf + " " + plural(nf, "frota", "frotas") + (junt ? " · " + junt + " " + plural(junt, "juntada", "juntadas") : "") + "</small></h3>" + lista + "</section></div></div></div></section>";
+  }
+  function montarMapaPL() {
+    var el = document.getElementById("mapa-pl"); if (!el) return;
+    var L = window.L;
+    if (!L || !L.map) {
+      var t = (montarMapaPL.t = (montarMapaPL.t || 0) + 1);
+      if (t > 60) { el.innerHTML = '<p class="mapa-msg">Não foi possível carregar o mapa. Verifique a internet e atualize a página.</p>'; return; }
+      return setTimeout(montarMapaPL, 150);
+    }
+    montarMapaPL.t = 0;
+    if (pl.mapa) { pl.mapa.remove(); pl.mapa = null; }
+    el.innerHTML = "";
+    var Q = D.paradoLigado, mapa = pl.mapa = L.map(el, { scrollWheelZoom: false, zoomControl: true });
+    var ruas = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" });
+    var sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagens &copy; Esri" });
+    (pl.base === "sat" ? sat : ruas).addTo(mapa);
+    L.control.layers({ "Mapa": ruas, "Satélite": sat }, null, { position: "topright" }).addTo(mapa);
+    mapa.on("baselayerchange", function (e) { pl.base = e.layer === sat ? "sat" : "ruas"; });
+    mapa.on("focus", function () { mapa.scrollWheelZoom.enable(); });
+    mapa.on("blur", function () { mapa.scrollWheelZoom.disable(); });
+    pl.marcas = {};
+    var mx = Math.max.apply(null, [600].concat(pl.lista.map(function (x) { return x.e[3]; })));
+    pl.lista.slice().reverse().forEach(function (x) { // as mais longas por cima
+      var e = x.e, v = Q.veiculos[e[0]] || {};
+      pl.marcas[x.i] = L.circleMarker([e[4], e[5]], { radius: 4 + Math.sqrt(e[3] / mx) * 12, color: "#16251E", weight: 1, fillColor: plCor(e[3]), fillOpacity: .8 })
+        .bindPopup("<b>Frota " + esc(e[0]) + "</b>" + (v.processo ? " · " + esc(v.processo.toLowerCase()) : "") + "<br>" + esc(Q.locais[e[6]] || "") + "<br>" + dd(e[1]) + " às " + e[2] + "<br>Parado ligado: <b>" + plTempo(e[3]) + "</b>" +
+          (e[7] > 1 ? "<br>" + e[7] + " alertas seguidos juntados (de " + e[2] + " a " + plFim(e) + ")" : ""))
+        .addTo(mapa);
+    });
+    var pts = pl.lista.map(function (x) { return [x.e[4], x.e[5]]; });
+    if (!pl.refit && pl.vista) mapa.setView(pl.vista.c, pl.vista.z);
+    else if (pts.length) mapa.fitBounds(L.latLngBounds(pts).pad(.12), { maxZoom: 14 });
+    else mapa.setView([-18.6, -48.6], 10);
+    pl.refit = false;
+  }
+  function plFim(e) { var p = e[2].split(":"), m = (+p[0]) * 60 + (+p[1]) + Math.round((e[8] || e[3]) / 60); return pad2(Math.floor(m / 60) % 24) + ":" + pad2(m % 60); }
 
   // ---------- Permanência: mapa de calor (dados reais da tabela Ocorrências do Power BI) ----------
   var pm = { frotas: [], medida: "tempo", dias: 0, dia: "", abertoFrotas: false, refit: true, mapa: null, vista: null, marcas: {}, localSel: null };
@@ -2444,6 +2523,8 @@ window.iniciarPainel = function (D) {
     if (cm.mapa) { cm.mapa.remove(); cm.mapa = null; }
     painel.innerHTML = VIEWS[id]();
     if (id === "permanencia") montarMapa();
+    if (pl.mapa && id !== "motor-ocioso") { pl.mapa.remove(); pl.mapa = null; }
+    if (id === "motor-ocioso") montarMapaPL();
     if (id === "comportamento") montarMapaComp();
     if (apm.mapa) { apm.mapa.remove(); apm.mapa = null; }
     if (id === "apresentacao") montarMapaAp();
@@ -2460,6 +2541,18 @@ window.iniciarPainel = function (D) {
     if (e.key === "ArrowRight") n = (i + 1) % ABAS.length; else if (e.key === "ArrowLeft") n = (i + ABAS.length - 1) % ABAS.length;
     else if (e.key === "Home") n = 0; else if (e.key === "End") n = ABAS.length - 1;
     if (n !== null) { e.preventDefault(); ir(ABAS[n].id); setTimeout(function () { var t = document.getElementById("tab-" + ABAS[n].id); if (t) t.focus(); }, 0); }
+  });
+  // Motor ligado parado (07/12/2026): tipo de frota e clique numa ocorrência leva ao ponto no mapa.
+  painel.addEventListener("click", function (e) {
+    var g = e.target.closest("[data-pl-grupo]");
+    if (g) { pl.grupo = g.dataset.plGrupo; pl.refit = true; render(); return; }
+    var r = e.target.closest("[data-pl]");
+    if (r && pl.mapa && pl.marcas[r.dataset.pl]) { var m = pl.marcas[r.dataset.pl]; pl.mapa.setView(m.getLatLng(), Math.max(pl.mapa.getZoom(), 15)); m.openPopup(); }
+  });
+  painel.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var r = e.target.closest && e.target.closest("tr[data-pl]");
+    if (r) { e.preventDefault(); r.click(); }
   });
   painel.addEventListener("click", function (e) {
     var b = e.target.closest("[data-sort]"); if (!b) return;

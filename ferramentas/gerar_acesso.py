@@ -116,6 +116,12 @@ def recorte(D, procs):
         P["eventos"] = [e for e in P["eventos"] if e[0] in P["veiculos"]]
         if not P["eventos"]:
             d.pop("permanencia")
+    if "paradoLigado" in d:
+        Q = d["paradoLigado"]
+        Q["veiculos"] = {f: v for f, v in Q["veiculos"].items() if chave_proc(v["processo"]) in procs}
+        Q["ev"] = [e for e in Q["ev"] if e[0] in Q["veiculos"]]
+        if not Q["ev"]:
+            d.pop("paradoLigado")
     if "kmFrotas" in d:  # só as frotas que o grupo enxerga
         vis_k = set((d.get("comportamento") or {}).get("frotas", {})) | set((d.get("permanencia") or {}).get("veiculos", {})) | \
             {v["id"] for v in (d.get("motorOcioso") or {}).get("veiculos", [])} | set((d.get("conectividade") or {}).get("frotas", {}))
@@ -209,6 +215,8 @@ def aplicar_processos_informados(D):
         if v["id"] in pi: v["processo"] = pi[v["id"]]
     for x in D.get("cameras", {}).get("lista", []):
         if x["f"] in pi: x["processo"] = pi[x["f"]]
+    for f, v in D.get("paradoLigado", {}).get("veiculos", {}).items():
+        if f in pi: v["processo"] = pi[f]
 
 
 def responsaveis_por_processo():
@@ -240,7 +248,7 @@ def aplicar_responsaveis(D):
     rp = responsaveis_por_processo()
     rf = responsaveis_por_frota()
     regs = list(D.get("conectividade", {}).get("frotas", {}).items()) + list(D.get("permanencia", {}).get("veiculos", {}).items()) \
-        + [(v["id"], v) for v in D.get("motorOcioso", {}).get("veiculos", [])]
+        + [(v["id"], v) for v in D.get("motorOcioso", {}).get("veiculos", [])] + list(D.get("paradoLigado", {}).get("veiculos", {}).items())
     for f, v in regs:
         if "responsavel" not in v:
             continue
@@ -273,6 +281,7 @@ def completar_processos(D):
     for v in D.get("motorOcioso", {}).get("veiculos", []): regs.append((2, v["id"], v))
     for f, v in D.get("permanencia", {}).get("veiculos", {}).items(): regs.append((3, f, v))
     for x in D.get("cameras", {}).get("lista", []): regs.append((4, x["f"], x))
+    for f, v in D.get("paradoLigado", {}).get("veiculos", {}).items(): regs.append((5, f, v))
     cand = {}
     for aba, f, v in regs:
         if not vazio(v.get("processo")):
@@ -388,6 +397,11 @@ def aplicar_de_para(D):
     if "cameras" in D:
         for x in D["cameras"]["lista"]:
             x["f"] = nf(x["f"])
+    if "paradoLigado" in D:
+        Q = D["paradoLigado"]
+        Q["veiculos"] = juntar_dict(Q["veiculos"])
+        for e in Q["ev"]:
+            e[0] = nf(e[0])
 
 
 def compactar_mapa(D):
@@ -425,7 +439,8 @@ def aplicar_hierarquia(D):
     trocas = json.load(open(ct, encoding="utf-8")).get("trocas", {}) if os.path.exists(ct) else {}
     gestor_troca = {}
     regs_t = list(D.get("comportamento", {}).get("frotas", {}).items()) + list(D.get("conectividade", {}).get("frotas", {}).items()) \
-        + list(D.get("permanencia", {}).get("veiculos", {}).items()) + [(v.get("id"), v) for v in D.get("motorOcioso", {}).get("veiculos", [])]
+        + list(D.get("permanencia", {}).get("veiculos", {}).items()) + [(v.get("id"), v) for v in D.get("motorOcioso", {}).get("veiculos", [])] \
+        + list(D.get("paradoLigado", {}).get("veiculos", {}).items())
     for f, v in regs_t:
         t = trocas.get(v.get("responsavel") or "")
         if t:
@@ -452,7 +467,8 @@ def aplicar_hierarquia(D):
         if h.get("gerente"):
             v["gerencia"] = h["gerente"]
     # Mesma hierarquia no Motor ocioso e na Permanência (filtros desde 19/11/2026).
-    regs = list(D.get("permanencia", {}).get("veiculos", {}).items()) + [(v.get("id"), v) for v in D.get("motorOcioso", {}).get("veiculos", [])]
+    regs = list(D.get("permanencia", {}).get("veiculos", {}).items()) + [(v.get("id"), v) for v in D.get("motorOcioso", {}).get("veiculos", [])] \
+        + list(D.get("paradoLigado", {}).get("veiculos", {}).items())
     for f, v in regs:
         h = H.get(norm(f)) or H.get(str(f)) or {}
         for k in ("gerente", "gestor", "lider"):
@@ -505,6 +521,10 @@ def remover_excluidas(D, caminho=None):
         K["pendencias"] = [p for p in K.get("pendencias", []) if not sai(p["f"])]
     if "cameras" in D:
         D["cameras"]["lista"] = [x for x in D["cameras"]["lista"] if not sai(x["f"])]
+    if "paradoLigado" in D:
+        Q = D["paradoLigado"]
+        Q["veiculos"] = {f: v for f, v in Q["veiculos"].items() if not sai(f)}
+        Q["ev"] = [e for e in Q["ev"] if not sai(e[0])]
     if "kmFrotas" in D:
         D["kmFrotas"] = {f: v for f, v in D["kmFrotas"].items() if not sai(f)}
 
