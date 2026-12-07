@@ -138,6 +138,7 @@ def montar(rows_leves, rows_pesadas, base, destino, manter_faixa=True):
 
     frotas, proc_v, ger_v = {}, defaultdict(Counter), defaultdict(Counter)
     cont, ignorados, pts, vl = Counter(), Counter(), Counter(), Counter()
+    ult_placa = {}
     dias = set()
     for origem, rows in (("Leve", rows_leves), ("Pesada", rows_pesadas)):
         for r in rows:
@@ -148,6 +149,10 @@ def montar(rows_leves, rows_pesadas, base, destino, manter_faixa=True):
                 ignorados[r["tipo"]] += 1; continue
             f = str(r["f"]).strip()
             frotas.setdefault(f, {"placa": (r["placa"] or "").strip(), "frota": origem, "grupo": (r["grupo"] or "").strip().title()})
+            # Placa da ocorrência mais recente (07/12/2026): quando a frota troca de veículo, a placa antiga sai
+            # (ex.: 40889 era UCG0J68 até agosto e é UAH8J17 desde outubro).
+            if (r["placa"] or "").strip() and str(r["d"]) >= ult_placa.get(f, ""):
+                ult_placa[f] = str(r["d"]); frotas[f]["placa"] = r["placa"].strip()
             proc_v[f][nome_proc(r.get("proc")) if origem == "Leve" else base.get(f, "SEM PROCESSO")] += 1
             ger_v[f][(r.get("ger") or "").strip().title() or "Sem gerência"] += 1
             cont[(r["d"], t, f, r.get("turno"), r.get("hora"))] += 1
