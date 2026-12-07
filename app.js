@@ -484,7 +484,7 @@ window.iniciarPainel = function (D) {
 
   // ---------- Comportamental: mapa de calor por tipo de ocorrência (sem bocejo) ----------
   var moSel = null; // período clicado no gráfico de motor ocioso (filtra o Top 5)
-  var cm = { tipo: "", mapa: null, base: "ruas", pontos: [], locs: [], marcas: [] };
+  var cm = { tipo: "", mapa: null, base: "sat", pontos: [], locs: [], marcas: [] };
   function mapaComp(C, fc, a0, a1) {
     var M = C.mapa; if (!M || !M.pts || !M.pts.length) return "";
     var T = C.tipos, iBoc = T.map(function (t) { return t.id; }).indexOf("bocejo");
@@ -758,6 +758,7 @@ window.iniciarPainel = function (D) {
   // talhoes.js vem cifrado (AES-GCM, conteúdo gzip); a chave chega no pacote do grupo (D.mapaChave), então só abre depois
   // do login. Carrega uma vez, quando o primeiro mapa aparece, e entra em todos os mapas como camada "Talhões" (ligada),
   // num painel abaixo dos pontos, para não atrapalhar o clique nos círculos.
+  // Mapas abrem em satélite por padrão (07/12/2026); a troca para "Mapa" vale enquanto a página estiver aberta.
   var TL = { prom: null };
   function carregarTalhoes() {
     if (TL.prom) return TL.prom;
@@ -805,7 +806,7 @@ window.iniciarPainel = function (D) {
   // ---------- Motor ligado parado com local (alerta PARADO_LIGADO, desde 02/12/2026; seção desde 07/12/2026) ----------
   // Mapa com os locais e quadro com as ocorrências. Alertas seguidos do mesmo colaborador na mesma frota, com até
   // D.paradoLigado.gapMin minutos entre eles, já chegam juntados (ferramentas/parado_ligado.py). Sem nome de motorista.
-  var pl = { grupo: "leves", mapa: null, marcas: [], lista: [], refit: true, vista: null, base: "ruas" };
+  var pl = { grupo: "leves", mapa: null, marcas: [], lista: [], refit: true, vista: null, base: "sat" };
   function plCor(seg) { var m = seg / 60; return m >= 60 ? "#C23B2B" : m >= 30 ? "#E2701B" : m >= 15 ? "#E9A800" : "#3E9B34"; }
   function plTempo(seg) { var m = Math.round(seg / 60); return m >= 60 ? Math.floor(m / 60) + " h " + (m % 60 ? pad2(m % 60) + " min" : "") : m + " min"; }
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
@@ -881,7 +882,7 @@ window.iniciarPainel = function (D) {
   function plFim(e) { var p = e[2].split(":"), m = (+p[0]) * 60 + (+p[1]) + Math.round((e[8] || e[3]) / 60); return pad2(Math.floor(m / 60) % 24) + ":" + pad2(m % 60); }
 
   // ---------- Permanência: mapa de calor (dados reais da tabela Ocorrências do Power BI) ----------
-  var pm = { frotas: [], medida: "tempo", dias: 0, dia: "", abertoFrotas: false, refit: true, mapa: null, vista: null, marcas: {}, localSel: null };
+  var pm = { frotas: [], medida: "tempo", dias: 0, dia: "", abertoFrotas: false, refit: true, mapa: null, vista: null, marcas: {}, localSel: null, base: "sat" };
   function permFiltrados() {
     var P = D.permanencia, V = P.veiculos;
     var okP = hierBase(Object.keys(V).map(function (f) { return V[f]; }));
