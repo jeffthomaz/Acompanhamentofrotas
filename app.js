@@ -750,7 +750,7 @@ window.iniciarPainel = function (D) {
   // ---------- Motor ligado parado com local (alerta PARADO_LIGADO, desde 02/12/2026; seção desde 07/12/2026) ----------
   // Mapa com os locais e quadro com as ocorrências. Alertas seguidos do mesmo colaborador na mesma frota, com até
   // D.paradoLigado.gapMin minutos entre eles, já chegam juntados (ferramentas/parado_ligado.py). Sem nome de motorista.
-  var pl = { grupo: "todas", mapa: null, marcas: [], lista: [], refit: true, vista: null, base: "ruas" };
+  var pl = { grupo: "leves", mapa: null, marcas: [], lista: [], refit: true, vista: null, base: "ruas" };
   function plCor(seg) { var m = seg / 60; return m >= 60 ? "#C23B2B" : m >= 30 ? "#E2701B" : m >= 15 ? "#E9A800" : "#3E9B34"; }
   function plTempo(seg) { var m = Math.round(seg / 60); return m >= 60 ? Math.floor(m / 60) + " h " + (m % 60 ? pad2(m % 60) + " min" : "") : m + " min"; }
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
@@ -773,9 +773,8 @@ window.iniciarPainel = function (D) {
     var L0 = plFiltrados(fO); pl.lista = L0.slice().sort(function (a, b) { return b.e[3] - a.e[3]; });
     var tot = sum(L0, function (x) { return x.e[3]; }) / 3600, nf = unicos(L0.map(function (x) { return x.e[0]; })).length;
     var junt = L0.filter(function (x) { return x.e[7] > 1; }).length;
-    var chips = '<div class="pl-chips" role="group" aria-label="Tipo de frota">' + [["todas", "Todas as frotas"], ["leves", "Frota leve"], ["pesadas", "Frota pesada"]].map(function (c) {
-      return '<button type="button" class="pl-chip" data-pl-grupo="' + c[0] + '" aria-pressed="' + (pl.grupo === c[0]) + '">' + c[1] + "</button>";
-    }).join("") + "</div>";
+    // Só frota leve (07/12/2026, pedido do usuário): os botões Todas/Leve/Pesada saíram; pl.grupo fica "leves".
+    var chips = "";
     var foraPer = fO && !fO.todo && fO.ate < Q.inicio;
     var lista = pl.lista.length ? '<div class="rolagem alta"><table class="pl-tab"><thead><tr><th>Frota</th><th>Local</th><th>Início</th><th class="num">Tempo</th></tr></thead><tbody>' +
       pl.lista.slice(0, 300).map(function (x, k) {
@@ -785,7 +784,7 @@ window.iniciarPainel = function (D) {
       }).join("") + "</tbody></table></div>" + (pl.lista.length > 300 ? '<p class="mo-nota">Mostrando as 300 mais longas de ' + num(pl.lista.length, 0) + ".</p>" : "")
       : '<p class="mo-nota">' + (foraPer ? "Os alertas de motor ligado parado começaram em " + dd(Q.inicio) + ". Escolha um período a partir dessa data." : "Nenhuma ocorrência com os filtros escolhidos.") + "</p>";
     return '<section class="sec pl-sec"><h2>Onde os motores ficaram ligados parados</h2>' +
-      '<p class="sub">Alertas de motor ligado parado (5 minutos ou mais), de ' + dd(Q.inicio) + " a " + dd(Q.fim) + ". Alertas seguidos do mesmo colaborador na mesma frota, com até " + Q.gapMin + " minutos entre um e outro, contam como uma ocorrência só, com os tempos somados.</p>" +
+      '<p class="sub">Frota leve. Alertas de motor ligado parado (5 minutos ou mais), de ' + dd(Q.inicio) + " a " + dd(Q.fim) + ". Alertas seguidos do mesmo colaborador na mesma frota, com até " + Q.gapMin + " minutos entre um e outro, contam como uma ocorrência só, com os tempos somados.</p>" +
       chips + '<div class="mc"><div class="mapa-g"><div class="mapa-esq"><section class="card mapa-card"><div id="mapa-pl" class="mapa" role="region" aria-label="Mapa dos locais de motor ligado parado"><p class="mapa-msg">Carregando mapa…</p></div>' +
       '<div class="pl-leg"><span><i style="background:#3E9B34"></i>até 15 min</span><span><i style="background:#E9A800"></i>15 a 30 min</span><span><i style="background:#E2701B"></i>30 a 60 min</span><span><i style="background:#C23B2B"></i>1 h ou mais</span><span class="pl-leg-t">o tamanho do círculo acompanha o tempo</span></div></section></div>' +
       '<div class="mapa-lado"><section class="card"><h3>Ocorrências <small>' + num(L0.length, 0) + " · " + horas(tot) + " · " + nf + " " + plural(nf, "frota", "frotas") + (junt ? " · " + junt + " " + plural(junt, "juntada", "juntadas") : "") + "</small></h3>" + lista + "</section></div></div></div></section>";
