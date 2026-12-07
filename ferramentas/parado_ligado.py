@@ -4,7 +4,8 @@ Monta o bloco D["paradoLigado"] que a aba Motor ocioso mostra no mapa e no quadr
 Chamado por permanencia_dos_csv.py, que lê os mesmos CSVs e guarda as linhas em permanencia_base.json (chave "parado").
 
 Regras:
-- sem ALARME FALSO e sem alertas desconsiderados; cercas excluídas (casas) ficam de fora;
+- todos os alertas contam, inclusive os marcados como ALARME FALSO ou desconsiderados (pedido em 07/12/2026: no
+  motor ligado parado todos são considerados verdadeiros); só as cercas excluídas (casas) ficam de fora;
 - cerca com nome de pessoa vira "Colaborador X. Y." (mesma regra da Permanência);
 - alertas seguidos do mesmo colaborador, na mesma frota, com até GAP_MIN minutos entre o fim de um e o
   início do outro, viram uma ocorrência só: começa no primeiro, o tempo é a soma das durações e conta
@@ -45,10 +46,6 @@ def _mot(s):
 def linha(r):
     """Linha do CSV (dict) -> registro guardado na base, ou None se não serve."""
     if (r.get("TIPO") or "").strip().upper() != TIPO:
-        return None
-    if (r.get("ALERTA DESCONSIDERADO") or "").strip().upper() == "SIM":
-        return None
-    if limpo(r.get("RÓTULO")) == "ALARME FALSO":
         return None
     f = (r.get("PREFIXO") or "").strip()
     lat, lon = _num(r.get("LATITUDE")), _num(r.get("LONGITUDE"))
