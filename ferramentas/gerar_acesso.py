@@ -744,6 +744,8 @@ def colab_privado(D, base_dir):
     _mi=os.path.join(base_dir,"motoristas_inativos.json")
     _N=lambda s: " ".join(unicodedata.normalize("NFKD",str(s)).encode("ascii","ignore").decode().upper().split())
     inat=set(json.load(open(_mi,encoding="utf-8")).get("nomes",[])) if os.path.exists(_mi) else set()
+    _me=os.path.join(base_dir,"podio_excecoes.json")
+    exc={_N(x) for x in json.load(open(_me,encoding="utf-8")).get("nomes",[])} if os.path.exists(_me) else set()
     out=[]
     for n in km:
         f=kmf[n].most_common(1)[0][0] if kmf[n] else ""
@@ -756,7 +758,8 @@ def colab_privado(D, base_dir):
             ex={**ex,"pi":1,**({"rf":rf} if rf and rf!=f else {})}
         # 08/12/2026: proteção extra para o pódio só ter ativos: quem não dirigiu nos últimos 30 dias da base também
         # recebe "x":1 (desligado que ainda não está na lista, afastado ou férias longas; volta sozinho quando dirigir).
-        if _N(n) in inat or (ultv and n in ultv and (max(ultv.values())-ultv[n]).days>30): ex={**ex,"x":1}
+        # Exceções à regra dos 30 dias (férias, afastamento): base/podio_excecoes.json, só na base privada.
+        if _N(n) in inat or (_N(n) not in exc and ultv and n in ultv and (max(ultv.values())-ultv[n]).days>30): ex={**ex,"x":1}
         out.append({**ex,"n":n,"f":f,"p":pi or (reg.get(f) or {}).get("processo","SEM PROCESSO"),"m":{m:[round(km[n].get(m,0),1),oc[n].get(m,0)]+([round(ocio[n][m][0],2),round(ocio[n][m][1],2)] if m in ocio[n] else []) for m in ms},
                     **({"t":{m:v for m,v in tp[n].items()}} if tp[n] else {})})
     return {"colab":out,"atrib":[com,sem]}
