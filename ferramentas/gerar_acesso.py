@@ -693,9 +693,13 @@ def colab_privado(D, base_dir):
     ocio=collections.defaultdict(lambda: collections.defaultdict(lambda: [0.0,0.0])); igf=collections.defaultdict(collections.Counter)
     P=lambda s: _dt_colab.datetime.strptime(s.strip(),"%d/%m/%y %H:%M:%S")
     ultv={}
+    # Mesmo colaborador com cadastros diferentes (08/12/2026): base/colaboradores_aliases.json {nome errado: nome certo}, só na base privada.
+    _al=os.path.join(base_dir,"colaboradores_aliases.json")
+    _NA=lambda s: " ".join(unicodedata.normalize("NFKD",str(s)).encode("ascii","ignore").decode().upper().split())
+    alias={_NA(k):v for k,v in (json.load(open(_al,encoding="utf-8")).get("nomes",{}) if os.path.exists(_al) else {}).items()}
     viag=collections.defaultdict(list); km=collections.defaultdict(lambda: collections.defaultdict(float)); kmf=collections.defaultdict(collections.Counter)
     for l in B["linhas"]:
-        n=l[iN].strip()
+        n=l[iN].strip(); n=alias.get(_NA(n),n)
         if not n or "DESCONHECID" in n.upper(): continue
         try: a,b=P(l[iI]),P(l[iF])
         except ValueError: continue
