@@ -2027,11 +2027,11 @@ window.iniciarPainel = function (D) {
     //   processos: soma das frotas; fator 2 no lugar de 5 (com 5, Manutenção Automotiva, Facilities e Automação zeravam);
     //   só processos com 3 frotas ou mais. Maior é melhor; empate fica com quem rodou mais.
     var kmsF = Lr.map(function (x) { return x.km; }).sort(function (a, b) { return a - b; }), MEDF = kmsF.length ? kmsF[Math.floor(kmsF.length / 2)] : 0;
-    var topF = Lr.filter(function (x) { return x.km >= MEDF; }).map(function (x) { var pt = pontua(x.pen, x.km); return { nome: "Frota " + x.f, sub: x.proc.toLowerCase(), a: pt, km: x.km, vt: num(pt, 1), s1: "pontuação · " + num(x.ocp, 0) + " " + plural(x.ocp, "ocorrência", "ocorrências"), s2: num(x.km, 0) + " km rodados", rp: num(x.ocp, 0) + " " + plural(x.ocp, "ocorrência", "ocorrências") + " · " + num(x.km, 0) + " km" }; })
+    var topF = Lr.filter(function (x) { return x.km >= MEDF; }).map(function (x) { var pt = pontua(x.pen, x.km); return { nome: "Frota " + x.f, sub: x.proc.toLowerCase(), a: pt, km: x.km, vt: num(pt, 1), s1: "pontuação", s2: num(x.km, 0) + " km rodados", rp: num(x.km, 0) + " km" }; })
       .sort(function (a, b) { return b.a - a.a || b.km - a.km; }).slice(0, 10);
     var porPP = unicos(Lr.map(function (x) { return x.proc; })).map(function (p) { var cs = Lr.filter(function (x) { return x.proc === p; }); return { p: p, n: cs.length, km: sum(cs, function (x) { return x.km; }), pen: sum(cs, function (x) { return x.pen; }), ocp: sum(cs, function (x) { return x.ocp; }) }; })
       .filter(function (x) { return x.n >= 3 && x.km > 0; });
-    var topP = porPP.map(function (x) { var pt = pontua(x.pen, x.km, 2); return { nome: x.p.toLowerCase(), cap: 1, sub: x.n + " " + plural(x.n, "frota", "frotas"), a: pt, km: x.km, vt: num(pt, 1), s1: "pontuação · " + num(x.ocp, 0) + " " + plural(x.ocp, "ocorrência", "ocorrências"), s2: num(x.km, 0) + " km rodados", rp: num(x.ocp, 0) + " ocorr. · " + num(x.km, 0) + " km" }; })
+    var topP = porPP.map(function (x) { var pt = pontua(x.pen, x.km, 2); return { nome: x.p.toLowerCase(), cap: 1, sub: x.n + " " + plural(x.n, "frota", "frotas"), a: pt, km: x.km, vt: num(pt, 1), s1: "pontuação", s2: num(x.km, 0) + " km rodados", rp: num(x.km, 0) + " km" }; })
       .sort(function (a, b) { return b.a - a.a || b.km - a.km; }).slice(0, 10);
     var podF = podio("Pódio das frotas", "Pontuação de 0 a 100 pelas ocorrências e pelos km rodados (mesma conta dos colaboradores). Entram as " + num(Lr.filter(function (x) { return x.km >= MEDF; }).length, 0) + " frotas que rodaram pelo menos a mediana (" + num(MEDF, 0) + " km).", topF);
     var podP = podio("Pódio dos processos", "Pontuação de 0 a 100 pelas ocorrências e pelos km de todas as frotas do processo. Só processos com 3 frotas ou mais.", topP);
@@ -2044,7 +2044,7 @@ window.iniciarPainel = function (D) {
       //   Só entra quem rodou pelo menos 5.000 km no período (500 km num mês só); empate: quem rodou mais.
       //   08/12/2026: motoristas inativos (desligados, lista do vFleets na base privada) ficam fora ("x":1).
       //   08/12/2026: também ficam fora os que não dirigiram nos últimos 30 dias da base ("x":1, calculado no gerar_acesso).
-      //   08/12/2026: os cards mostram só a pontuação, a quantidade de ocorrências e os km (sem a penalidade).
+      //   08/12/2026: os cards mostram só a pontuação e os km (sem penalidade nem quantidade de ocorrências), nos três pódios.
       (function () {
         var PV = (D.privado || {}).colab; if (!PV) return "";
         var PESOS = [5, 5, 5, 3, 2, 2], NOMES = ["celular", "sem cinto", "faixa contínua", "excesso", "distração", "câmera"];
@@ -2059,7 +2059,7 @@ window.iniciarPainel = function (D) {
         var MED = indMes ? 500 : 5000;
         var ent = cs.filter(function (x) { return x.km >= MED; });
         var det = function (x) { var o = []; for (var i = 0; i < 6; i++) if (x.t[i]) o.push(x.t[i] + " " + (i === 3 && x.t[i] > 1 ? "excessos" : NOMES[i])); return o.length ? o.join(", ") : "nenhuma ocorrência"; };
-        var top = ent.map(function (x) { return { nome: x.c.n.toLowerCase(), cap: 1, sub: x.c.p.toLowerCase() + " · frota " + x.c.f, a: x.pt, km: x.km, vt: num(x.pt, 1), s1: "pontuação · " + num(x.nt, 0) + " " + plural(x.nt, "ocorrência", "ocorrências"), s2: num(x.km, 0) + " km rodados", rp: num(x.nt, 0) + " " + plural(x.nt, "ocorrência", "ocorrências") + " · " + num(x.km, 0) + " km" }; })
+        var top = ent.map(function (x) { return { nome: x.c.n.toLowerCase(), cap: 1, sub: x.c.p.toLowerCase() + " · frota " + x.c.f, a: x.pt, km: x.km, vt: num(x.pt, 1), s1: "pontuação", s2: num(x.km, 0) + " km rodados", rp: num(x.km, 0) + " km" }; })
           .sort(function (a, b) { return b.a - a.a || b.km - a.km; }).slice(0, 10);
         return podio("Pódio dos colaboradores", "Pontuação de 0 a 100 pelas ocorrências e pelos km rodados (planilha Ranking Melhores Motoristas). Entram os " + num(ent.length, 0) + " colaboradores ativos que rodaram pelo menos " + num(MED, 0) + " km; empate fica com quem rodou mais.", top);
       })();
