@@ -2026,6 +2026,7 @@ window.iniciarPainel = function (D) {
       //   penalidade = celular×5 + sem cinto×5 + faixa contínua×5 + excesso×3 + distração×2 + câmera×2 (cigarro não entra);
       //   pontuação = 100 − penalidade ÷ km × 5.000 (mínimo 0) = 100 − 5 por ponto a cada 1.000 km. Maior é melhor.
       //   Só entra quem rodou pelo menos a mediana de km dos colaboradores do filtro; empate: quem rodou mais.
+      //   08/12/2026: os cards mostram só a pontuação, a quantidade de ocorrências e os km (sem a penalidade).
       (function () {
         var PV = (D.privado || {}).colab; if (!PV) return "";
         var PESOS = [5, 5, 5, 3, 2, 2], NOMES = ["celular", "sem cinto", "faixa contínua", "excesso", "distração", "câmera"];
@@ -2039,9 +2040,9 @@ window.iniciarPainel = function (D) {
         var kk = cs.map(function (x) { return x.km; }).sort(function (a, b) { return a - b; }), MED = kk[Math.floor(kk.length / 2)];
         var ent = cs.filter(function (x) { return x.km >= MED; });
         var det = function (x) { var o = []; for (var i = 0; i < 6; i++) if (x.t[i]) o.push(x.t[i] + " " + (i === 3 && x.t[i] > 1 ? "excessos" : NOMES[i])); return o.length ? o.join(", ") : "nenhuma ocorrência"; };
-        var top = ent.map(function (x) { return { nome: x.c.n.toLowerCase(), cap: 1, sub: x.c.p.toLowerCase() + " · frota " + x.c.f, a: x.pt, km: x.km, vt: num(x.pt, 1), s1: "pontuação · " + num(x.pen, 0) + " " + plural(x.pen, "ponto", "pontos") + " de penalidade", s2: num(x.km, 0) + " km · " + det(x), rp: num(x.pen, 0) + " pts · " + num(x.km, 0) + " km" }; })
+        var top = ent.map(function (x) { return { nome: x.c.n.toLowerCase(), cap: 1, sub: x.c.p.toLowerCase() + " · frota " + x.c.f, a: x.pt, km: x.km, vt: num(x.pt, 1), s1: "pontuação · " + num(x.nt, 0) + " " + plural(x.nt, "ocorrência", "ocorrências"), s2: num(x.km, 0) + " km rodados", rp: num(x.nt, 0) + " " + plural(x.nt, "ocorrência", "ocorrências") + " · " + num(x.km, 0) + " km" }; })
           .sort(function (a, b) { return b.a - a.a || b.km - a.km; }).slice(0, 10);
-        return podio("Pódio dos colaboradores", "Pontuação = 100 − penalidade ÷ km × 5.000. Penalidade: celular, sem cinto e faixa contínua 5; excesso de velocidade 3; distração e câmera 2. Entram os " + num(ent.length, 0) + " colaboradores que rodaram pelo menos a mediana (" + num(MED, 0) + " km); empate fica com quem rodou mais. Ocorrências sem motorista identificado ficam de fora. Visível só para você.", top);
+        return podio("Pódio dos colaboradores", "Pontuação de 0 a 100 pelas ocorrências e pelos km rodados (planilha Ranking Melhores Motoristas). Entram os " + num(ent.length, 0) + " colaboradores que rodaram pelo menos a mediana (" + num(MED, 0) + " km); empate fica com quem rodou mais.", top);
       })();
     // 04/12/2026: colaboradores em cima (largura toda), frotas e processos embaixo, lado a lado.
     var podios = '<div class="ind-pods' + (podC ? " com-c" : "") + '">' + podC + podF + podP + "</div>";
