@@ -2043,6 +2043,7 @@ window.iniciarPainel = function (D) {
       //   pontuação = 100 − penalidade ÷ km × 5.000 (mínimo 0) = 100 − 5 por ponto a cada 1.000 km. Maior é melhor.
       //   Só entra quem rodou pelo menos 5.000 km no período (500 km num mês só); empate: quem rodou mais.
       //   08/12/2026: motoristas inativos (desligados, lista do vFleets na base privada) ficam fora ("x":1).
+      //   08/12/2026: também ficam fora os que não dirigiram nos últimos 30 dias da base ("x":1, calculado no gerar_acesso).
       //   08/12/2026: os cards mostram só a pontuação, a quantidade de ocorrências e os km (sem a penalidade).
       (function () {
         var PV = (D.privado || {}).colab; if (!PV) return "";

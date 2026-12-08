@@ -692,6 +692,7 @@ def colab_privado(D, base_dir):
                 if x.strip(): com_pl.add(norm(x.split("-")[0]).upper())
     ocio=collections.defaultdict(lambda: collections.defaultdict(lambda: [0.0,0.0])); igf=collections.defaultdict(collections.Counter)
     P=lambda s: _dt_colab.datetime.strptime(s.strip(),"%d/%m/%y %H:%M:%S")
+    ultv={}
     viag=collections.defaultdict(list); km=collections.defaultdict(lambda: collections.defaultdict(float)); kmf=collections.defaultdict(collections.Counter)
     for l in B["linhas"]:
         n=l[iN].strip()
@@ -702,6 +703,7 @@ def colab_privado(D, base_dir):
         except ValueError: d=0.0
         fr=[norm(x.split("-")[0]).upper() for x in l[iV].split(",") if x.strip()]
         km[n][a.strftime("%Y-%m")]+=d
+        if n not in ultv or a>ultv[n]: ultv[n]=a
         fl=[f for f in fr if f in leve and f in com_pl]
         if fl and fr:
             q=len(fl)/len(fr); z=ocio[n][a.strftime("%Y-%m")]; z[0]+=_h(l[iG])*q; z[1]+=_h(l[iPL])*q
@@ -752,7 +754,9 @@ def colab_privado(D, base_dir):
         if pi:
             rf=next((x for x,_ in kmf[n].most_common() if norm((reg.get(x) or {}).get("processo","")).upper()==norm(pi).upper()),"")
             ex={**ex,"pi":1,**({"rf":rf} if rf and rf!=f else {})}
-        if _N(n) in inat: ex={**ex,"x":1}
+        # 08/12/2026: proteção extra para o pódio só ter ativos: quem não dirigiu nos últimos 30 dias da base também
+        # recebe "x":1 (desligado que ainda não está na lista, afastado ou férias longas; volta sozinho quando dirigir).
+        if _N(n) in inat or (ultv and n in ultv and (max(ultv.values())-ultv[n]).days>30): ex={**ex,"x":1}
         out.append({**ex,"n":n,"f":f,"p":pi or (reg.get(f) or {}).get("processo","SEM PROCESSO"),"m":{m:[round(km[n].get(m,0),1),oc[n].get(m,0)]+([round(ocio[n][m][0],2),round(ocio[n][m][1],2)] if m in ocio[n] else []) for m in ms},
                     **({"t":{m:v for m,v in tp[n].items()}} if tp[n] else {})})
     return {"colab":out,"atrib":[com,sem]}
