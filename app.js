@@ -2022,17 +2022,26 @@ window.iniciarPainel = function (D) {
     var podC =
       // Pódio dos colaboradores (03/12/2026): só para quem abre o pacote privado. Km do Boletim do Motorista; cada ocorrência
       // foi para o motorista que estava no veículo na hora; as sem motorista identificado (desconhecido) ficam de fora.
+      // 08/12/2026: pontuação da planilha "Ranking Melhores Motoristas" (no lugar do índice ajustado):
+      //   penalidade = celular×5 + sem cinto×5 + faixa contínua×5 + excesso×3 + distração×2 + câmera×2 (cigarro não entra);
+      //   pontuação = 100 − penalidade ÷ km × 5.000 (mínimo 0) = 100 − 5 por ponto a cada 1.000 km. Maior é melhor.
+      //   Só entra quem rodou pelo menos a mediana de km dos colaboradores do filtro; empate: quem rodou mais.
       (function () {
         var PV = (D.privado || {}).colab; if (!PV) return "";
-        var cs = PV.map(function (c) { var km = 0, n = 0; selM.forEach(function (m) { var z = c.m[m]; if (z) { km += z[0]; n += z[1]; } }); return { c: c, km: km, oc: n }; })
-          .filter(function (x) { return x.km >= KM_MIN && noProc(x.c.p) && hierOk(reg[x.c.rf || x.c.f] || {}); });
+        var PESOS = [5, 5, 5, 3, 2, 2], NOMES = ["celular", "sem cinto", "faixa contínua", "excesso", "distração", "câmera"];
+        var cs = PV.map(function (c) {
+          var km = 0, t = [0, 0, 0, 0, 0, 0];
+          selM.forEach(function (m) { var z = c.m[m], q = (c.t || {})[m]; if (z) km += z[0]; if (q) for (var i = 0; i < 6; i++) t[i] += q[i]; });
+          var pen = 0; for (var i = 0; i < 6; i++) pen += t[i] * PESOS[i];
+          return { c: c, km: km, t: t, pen: pen, nt: sum(t, function (v) { return v; }), pt: km ? Math.max(0, 100 - pen / km * 5000) : 0 };
+        }).filter(function (x) { return x.km >= KM_MIN && noProc(x.c.p) && hierOk(reg[x.c.rf || x.c.f] || {}); });
         if (!cs.length) return "";
-        var kmC = sum(cs, function (x) { return x.km; }), mC = idx(sum(cs, function (x) { return x.oc; }), kmC);
-        var kk = cs.map(function (x) { return x.km; }).sort(function (a, b) { return a - b; }), K0c = kk[Math.floor(kk.length / 2)];
-        var ajc = function (n, km) { return km + K0c ? (n + mC * K0c / POR) / (km + K0c) * POR : 0; };
-        var top = cs.map(function (x) { return { nome: x.c.n.toLowerCase(), cap: 1, sub: x.c.p.toLowerCase() + " · frota " + x.c.f, i: idx(x.oc, x.km), a: ajc(x.oc, x.km), oc: x.oc, km: x.km }; })
-          .sort(function (a, b) { return a.a - b.a || b.km - a.km; }).slice(0, 10);
-        return podio("Pódio dos colaboradores", "Menor índice ajustado pelos km de cada colaborador (Boletim do Motorista). Ocorrências sem motorista identificado ficam de fora. " + num(cs.length, 0) + " colaboradores com " + num(KM_MIN, 0) + " km ou mais. Visível só para você.", top);
+        var kk = cs.map(function (x) { return x.km; }).sort(function (a, b) { return a - b; }), MED = kk[Math.floor(kk.length / 2)];
+        var ent = cs.filter(function (x) { return x.km >= MED; });
+        var det = function (x) { var o = []; for (var i = 0; i < 6; i++) if (x.t[i]) o.push(x.t[i] + " " + (i === 3 && x.t[i] > 1 ? "excessos" : NOMES[i])); return o.length ? o.join(", ") : "nenhuma ocorrência"; };
+        var top = ent.map(function (x) { return { nome: x.c.n.toLowerCase(), cap: 1, sub: x.c.p.toLowerCase() + " · frota " + x.c.f, a: x.pt, km: x.km, vt: num(x.pt, 1), s1: "pontuação · " + num(x.pen, 0) + " " + plural(x.pen, "ponto", "pontos") + " de penalidade", s2: num(x.km, 0) + " km · " + det(x), rp: num(x.pen, 0) + " pts · " + num(x.km, 0) + " km" }; })
+          .sort(function (a, b) { return b.a - a.a || b.km - a.km; }).slice(0, 10);
+        return podio("Pódio dos colaboradores", "Pontuação = 100 − penalidade ÷ km × 5.000. Penalidade: celular, sem cinto e faixa contínua 5; excesso de velocidade 3; distração e câmera 2. Entram os " + num(ent.length, 0) + " colaboradores que rodaram pelo menos a mediana (" + num(MED, 0) + " km); empate fica com quem rodou mais. Ocorrências sem motorista identificado ficam de fora. Visível só para você.", top);
       })();
     // 04/12/2026: colaboradores em cima (largura toda), frotas e processos embaixo, lado a lado.
     var podios = '<div class="ind-pods' + (podC ? " com-c" : "") + '">' + podC + podF + podP + "</div>";

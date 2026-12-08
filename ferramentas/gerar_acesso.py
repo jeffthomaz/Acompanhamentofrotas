@@ -711,6 +711,9 @@ def colab_privado(D, base_dir):
     for f in viag: viag[f].sort()
     C=D["comportamento"]; T=C["tipos"]; ini=_dt_colab.datetime.fromisoformat(C["inicio"])
     oc=collections.defaultdict(lambda: collections.defaultdict(int)); sem=0; com=0
+    # Ocorrências por tipo (08/12/2026), para o pódio por pontos: [celular, sem cinto, faixa contínua, excesso, distração, câmera]
+    TPOS={"celular":0,"cinto":1,"faixa":2,"vel1":3,"vel2":3,"vel3":3,"excesso":3,"distracao":4,"camera":5}
+    tp=collections.defaultdict(lambda: collections.defaultdict(lambda: [0]*6))
     for e in C["ev"]:
         t=T[e[1]]; g=t.get("grupo") or t["id"]
         if g=="fadiga": continue
@@ -721,7 +724,9 @@ def colab_privado(D, base_dir):
             if a>=w1: break
             o=(min(b,w1)-max(a,w0)).total_seconds()
             if o>bo: bo,best=o,n
-        if best: oc[best][w0.strftime("%Y-%m")]+=e[3]; com+=e[3]
+        if best:
+            oc[best][w0.strftime("%Y-%m")]+=e[3]; com+=e[3]
+            if t["id"] in TPOS: tp[best][w0.strftime("%Y-%m")][TPOS[t["id"]]]+=e[3]
         else: sem+=e[3]
     reg={}
     for x in [D.get("conectividade",{}).get("frotas",{}), D.get("permanencia",{}).get("veiculos",{})]: reg.update(x)
@@ -742,7 +747,8 @@ def colab_privado(D, base_dir):
         if pi:
             rf=next((x for x,_ in kmf[n].most_common() if norm((reg.get(x) or {}).get("processo","")).upper()==norm(pi).upper()),"")
             ex={**ex,"pi":1,**({"rf":rf} if rf and rf!=f else {})}
-        out.append({**ex,"n":n,"f":f,"p":pi or (reg.get(f) or {}).get("processo","SEM PROCESSO"),"m":{m:[round(km[n].get(m,0),1),oc[n].get(m,0)]+([round(ocio[n][m][0],2),round(ocio[n][m][1],2)] if m in ocio[n] else []) for m in ms}})
+        out.append({**ex,"n":n,"f":f,"p":pi or (reg.get(f) or {}).get("processo","SEM PROCESSO"),"m":{m:[round(km[n].get(m,0),1),oc[n].get(m,0)]+([round(ocio[n][m][0],2),round(ocio[n][m][1],2)] if m in ocio[n] else []) for m in ms},
+                    **({"t":{m:v for m,v in tp[n].items()}} if tp[n] else {})})
     return {"colab":out,"atrib":[com,sem]}
 
 
