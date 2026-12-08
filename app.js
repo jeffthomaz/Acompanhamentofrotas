@@ -2064,7 +2064,10 @@ window.iniciarPainel = function (D) {
         return podio("Pódio dos colaboradores", "Pontuação de 0 a 100 pelas ocorrências e pelos km rodados (planilha Ranking Melhores Motoristas). Entram os " + num(ent.length, 0) + " colaboradores ativos que rodaram pelo menos " + num(MED, 0) + " km; empate fica com quem rodou mais.", top);
       })();
     // 04/12/2026: colaboradores em cima (largura toda), frotas e processos embaixo, lado a lado.
-    var podios = '<div class="ind-pods' + (podC ? " com-c" : "") + '">' + podC + podF + podP + "</div>";
+    // Aviso acima dos pódios (08/12/2026): como a pontuação é feita e o peso de cada tipo (os mesmos PESOS/PESO da conta).
+    var avisoPod = (podC || podF || podP) ? '<div class="ind-aviso" role="note"><b>Como a pontuação é calculada.</b> Cada um começa com 100 pontos e perde pontos pelas ocorrências, na proporção dos km rodados: as ocorrências são divididas pelos km, então quem roda mais não perde pontos só por rodar mais. Contam todas as ocorrências, das mais leves, como o excesso de velocidade dentro da tolerância, até as mais graves. Cada tipo tem um peso:' +
+      '<ul><li>Uso de celular <b>5</b></li><li>Sem cinto de segurança <b>5</b></li><li>Ultrapassagem em faixa contínua <b>5</b></li><li>Excesso de velocidade <b>3</b></li><li>Distração <b>2</b></li><li>Câmera obstruída ou desconectada <b>2</b></li></ul></div>' : "";
+    var podios = avisoPod + '<div class="ind-pods' + (podC ? " com-c" : "") + '">' + podC + podF + podP + "</div>";
     // ---- ociosidade da frota leve: parado ligado ÷ ignição
     var metaO = (D.motorOcioso || {}).metaPct || 15, Lo = L.filter(function (x) { return leve[x.f] && x.ig > 0; }), pc = function (o, l) { return l ? o / l * 100 : 0; };
     var igT = sum(Lo, function (x) { return x.ig; }), plT = sum(Lo, function (x) { return x.pl; }), pT = pc(plT, igT);
