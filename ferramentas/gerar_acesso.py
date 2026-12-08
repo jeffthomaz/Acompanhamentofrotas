@@ -737,6 +737,11 @@ def colab_privado(D, base_dir):
     # de hierarquia do painel (gestor, coordenador, gerente).
     _cp=os.path.join(os.path.dirname(os.path.abspath(__file__)),"colaboradores_processo.json")
     cproc={norm(k).upper():v for k,v in (json.load(open(_cp,encoding="utf-8")) if os.path.exists(_cp) else {}).items() if not k.startswith("_")}
+    # Motoristas inativos (08/12/2026): base/motoristas_inativos.json (só na base privada, lista do vFleets). Recebem "x":1 e
+    # ficam fora do pódio de colaboradores; os km e as ocorrências deles continuam nas frotas e nos processos.
+    _mi=os.path.join(base_dir,"motoristas_inativos.json")
+    _N=lambda s: " ".join(unicodedata.normalize("NFKD",str(s)).encode("ascii","ignore").decode().upper().split())
+    inat=set(json.load(open(_mi,encoding="utf-8")).get("nomes",[])) if os.path.exists(_mi) else set()
     out=[]
     for n in km:
         f=kmf[n].most_common(1)[0][0] if kmf[n] else ""
@@ -747,6 +752,7 @@ def colab_privado(D, base_dir):
         if pi:
             rf=next((x for x,_ in kmf[n].most_common() if norm((reg.get(x) or {}).get("processo","")).upper()==norm(pi).upper()),"")
             ex={**ex,"pi":1,**({"rf":rf} if rf and rf!=f else {})}
+        if _N(n) in inat: ex={**ex,"x":1}
         out.append({**ex,"n":n,"f":f,"p":pi or (reg.get(f) or {}).get("processo","SEM PROCESSO"),"m":{m:[round(km[n].get(m,0),1),oc[n].get(m,0)]+([round(ocio[n][m][0],2),round(ocio[n][m][1],2)] if m in ocio[n] else []) for m in ms},
                     **({"t":{m:v for m,v in tp[n].items()}} if tp[n] else {})})
     return {"colab":out,"atrib":[com,sem]}
