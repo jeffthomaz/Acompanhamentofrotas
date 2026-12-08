@@ -1,6 +1,8 @@
 {
-  "_obs": "Logins (do cadastros.xlsx) que veem a aba Indicadores (ocorrências por km rodado por colaborador). Desde 02/12/2026: só Jefferson.",
+  "_obs": "Logins (do cadastros.xlsx) que veem a aba Indicadores (ocorrências por km rodado por colaborador). Desde 02/12/2026: só Jefferson. Desde 08/12/2026 também Ana Paula (anaschaffer) e Giovanna (giovannatulio).",
   "usuarios": [
-    "jeffersonmelo"
+    "jeffersonmelo",
+    "anaschaffer",
+    "giovannatulio"
   ]
 }

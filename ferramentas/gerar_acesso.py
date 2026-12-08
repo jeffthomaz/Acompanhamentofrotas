@@ -869,7 +869,18 @@ def main(cad, fonte, saida):
         uid = id_usuario(u)
         if uid in usuarios:
             avisos.append("linha %d (%s): usuário repetido, mantido o primeiro" % (n, u)); continue
-        sal = os.urandom(16)
+        # Mesma senha de antes (08/12/2026): reaproveita o sal e o token do botão Atualizar já guardados, para refazer o
+        # acesso sem o token_atualizar.txt (ele não fica no repositório).
+        sal, velho = os.urandom(16), (ANT.get("usuarios") or {}).get(uid)
+        if velho and velho.get("sal"):
+            k0 = hashlib.pbkdf2_hmac("sha256", s.encode(), base64.b64decode(velho["sal"]), ITERACOES, 32)
+            try:
+                AESGCM(k0).decrypt(base64.b64decode(velho["iv"]), base64.b64decode(velho["ct"]), ("chave:" + uid).encode())
+                sal = base64.b64decode(velho["sal"])
+            except Exception:
+                velho = None
+        else:
+            velho = None
         kek = hashlib.pbkdf2_hmac("sha256", s.encode(), sal, ITERACOES, 32)
         usuarios[uid] = {"g": gid, "sal": b64(sal), **cifrar(kek, grupos[gid]["chave"], "chave:" + uid)}
         if uid in inl:
@@ -878,6 +889,9 @@ def main(cad, fonte, saida):
             usuarios[uid]["nk"] = cifrar(kek, chave_nm, "nk:" + uid)
         if atu and token:
             usuarios[uid]["t"] = cifrar(kek, token.encode(), "token:" + uid)
+            autorizados += 1
+        elif atu and velho and velho.get("t"):  # sem token_atualizar.txt: mantém o token que já estava trancado com essa senha
+            usuarios[uid]["t"] = velho["t"]
             autorizados += 1
         elif atu:
             avisos.append("linha %d (%s): ATUALIZA=SIM, mas não há token do GitHub (token_atualizar.txt); botão não aparece" % (n, u))
