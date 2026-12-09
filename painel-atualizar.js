@@ -479,14 +479,29 @@
   }
   // Grava na pasta do Comportamental a status_frotas refeita pelo servidor (com os novos offline).
   // Só grava se a planilha não mudou desde a leitura (ninguém mexeu no meio) e se não está aberta no Excel.
+  // 09/12/2026: o Excel cria "~$status_frotas.xlsx" (oculto) na mesma pasta enquanto a planilha está aberta. Numa pasta do
+  // OneDrive ele nem sempre trava o arquivo, então a gravação "dava certo" por baixo do Excel aberto e ele não conseguia salvar.
+  // Com esse arquivo na pasta, a status_frotas não é regravada.
+  async function abertaNoExcel(comp) {
+    for await (var e of comp.values()) {
+      var n = (e.name || "").toLowerCase();
+      if (e.kind === "file" && n.indexOf("~$") === 0 && /frotas\.xlsx$/.test(n)) return true;
+    }
+    return false;
+  }
+  var MSG_ABERTA = " A status_frotas está aberta no Excel e não foi regravada: feche a planilha e clique em Atualizar de novo para ela receber os novos offline.";
   async function gravarStatus(comp, modLido) {
     try {
+      if (await abertaNoExcel(comp)) return MSG_ABERTA;
       if ((await comp.queryPermission({ mode: "readwrite" })) !== "granted") return " A status_frotas não foi refeita (sem permissão para gravar na pasta).";
       var fh = await filho(comp, "status_frotas.xlsx", false);
       if (!fh || (await fh.getFile()).lastModified !== modLido) return " A status_frotas mudou durante a atualização e não foi regravada; ela será refeita na próxima.";
       var r = await gh("GET", "/contents/base/status_frotas.xlsx?ref=main", null, "application/vnd.github.raw+json");
       if (!r.ok) return " Não consegui baixar a status_frotas refeita (" + r.status + ").";
-      var dados = await r.arrayBuffer(), w = await fh.createWritable();
+      var dados = await r.arrayBuffer();
+      if (await abertaNoExcel(comp)) return MSG_ABERTA;
+      if ((await fh.getFile()).lastModified !== modLido) return " A status_frotas mudou durante a atualização e não foi regravada; ela será refeita na próxima.";
+      var w = await fh.createWritable();
       await w.write(dados); await w.close();
       return " status_frotas refeita com os novos offline.";
     } catch (e) {
