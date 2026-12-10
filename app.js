@@ -2609,6 +2609,8 @@ window.iniciarPainel = function (D) {
   }
 
   // Ícone de cada aba (as mesmas figuras dos cards do Resumo; o Resumo usa um painel de blocos).
+  // Cor de cada aba (10/12/2026): o ícone fica num círculo com essa cor.
+  var ABA_COR = { "resumo": "#1F7A4D", "comportamento": "#D9822B", "motor-ocioso": "#C2413B", "permanencia": "#2F6FB3", "conectividade": "#13898C", "cameras": "#7B5FB5", "apresentacao": "#5A6B7B", "indicadores": "#B8860B" };
   var ABA_ICO = { "resumo": "M4 4h7v8H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 14h7v6H4z", "apresentacao": "M3 4h18v12H3zM12 16v4M8 20h8M7 12l3-3 2 2 4-4", "indicadores": "M4 20V10M10 20V4M16 20v-7M22 20H2" };
   var VIEWS = { "resumo": abaResumo, "comportamento": abaComportamento, "motor-ocioso": abaOcioso, "permanencia": abaPermanencia, "conectividade": abaConectividade, "cameras": abaCameras, "apresentacao": abaApresentacao, "indicadores": abaIndicadores };
   var tabs = document.getElementById("tabs"), painel = document.getElementById("painel"), fil = document.getElementById("filtro");
@@ -2628,7 +2630,7 @@ window.iniciarPainel = function (D) {
   function render() {
     var id = atual();
     tabs.innerHTML = ABAS.map(function (a) {
-      return '<button role="tab" id="tab-' + a.id + '" aria-selected="' + (a.id === id) + '" aria-controls="painel" tabindex="' + (a.id === id ? 0 : -1) + '" data-tab="' + a.id + '">' + ico(ABA_ICO[a.id] || RZ_ICO[a.id] || "", "ic-aba") + a.nome + "</button>";
+      return '<button role="tab" id="tab-' + a.id + '" aria-selected="' + (a.id === id) + '" aria-controls="painel" tabindex="' + (a.id === id ? 0 : -1) + '" data-tab="' + a.id + '" style="--tc:' + (ABA_COR[a.id] || "#16251E") + '"><span class="aba-ic">' + ico(ABA_ICO[a.id] || RZ_ICO[a.id] || "", "ic-aba") + "</span>" + a.nome + "</button>";
     }).join("");
     painel.setAttribute("aria-labelledby", "tab-" + id);
     if (pm.mapa && id !== "permanencia") { pm.mapa.remove(); pm.mapa = null; }
