@@ -360,6 +360,13 @@ window.iniciarPainel = function (D) {
     var filtros = '<div class="filtros">' +
       '<label>Processo<select data-fil="processo" id="c-processo">' + opcoes(processos, fil_.processo, D.escopo && D.escopo !== "todos" ? "Todos os meus processos" : "Todos os processos") + "</select></label>" +
       hC.html +
+      // Tipo de ocorrência (10/12/2026): o mesmo filtro dos cards (fil_.tipos), numa lista; vários tipos escolhidos pelos cards aparecem como "N tipos".
+      (function () {
+        var sel = fil_.tipos ? Object.keys(fil_.tipos) : [], v = sel.length === 1 ? sel[0] : (sel.length > 1 ? "*" : "");
+        return '<label>Tipo de ocorrência<select id="c-tipo" data-ctipo="1">' + '<option value=""' + (v === "" ? " selected" : "") + ">Todos os tipos</option>" +
+          (v === "*" ? '<option value="*" selected>' + sel.length + " tipos (escolhidos nos cards)</option>" : "") +
+          CATS.map(function (c) { return '<option value="' + c.id + '"' + (v === c.id ? " selected" : "") + ">" + esc(c.nome) + "</option>"; }).join("") + "</select></label>";
+      })() +
       perControle("comportamento", stC, diasC, fC) +
       // Frota (Todas/Leve/Pesada) vai para a segunda linha, para as datas caberem na primeira (17/11/2026).
       '<div class="campo"><span class="rot">Frota</span><div class="pills" role="group" aria-label="Tipo de frota">' + [["", "Todas"], ["Leve", "Leve"], ["Pesada", "Pesada"]].map(function (o) {
@@ -2752,6 +2759,11 @@ window.iniciarPainel = function (D) {
   });
   painel.addEventListener("toggle", function (e) { if (e.target.id === "p-frotas") pm.abertoFrotas = e.target.open; }, true);
   painel.addEventListener("change", function (e) {
+    var ct = e.target.closest("select[data-ctipo]");
+    if (ct) {
+      if (ct.value !== "*") { var nt = {}; if (ct.value) nt[ct.value] = 1; fil_.tipos = ct.value ? nt : null; }
+      render(); var nc = document.getElementById("c-tipo"); if (nc) nc.focus(); return;
+    }
     var ca = e.target.closest("input[data-carregar]");
     if (ca) { if (ca.files && ca.files[0]) carregarArquivo(ca.dataset.carregar, ca.files[0]); return; }
     var o = e.target.closest("select[data-obs]");
