@@ -297,6 +297,10 @@ window.iniciarPainel = function (D) {
     var fc = fil_.comp || (fil_.comp = { frota: "", resp: "", ger: "", gest: "", lid: "" });
     // Filtros: tipo de frota, processo e gerência.
     var ids = Object.keys(F).filter(function (f) { return !fc.frota || F[f].frota === fc.frota; });
+    // Grupo de veículos (10/12/2026): Veículos Leves, Caminhão Canavieiro... (as opções seguem o tipo de frota escolhido).
+    var gruposV = unicos(ids.map(function (f) { return F[f].grupo; }).filter(Boolean));
+    if (fc.grupo && gruposV.indexOf(fc.grupo) < 0) fc.grupo = "";
+    ids = ids.filter(function (f) { return !fc.grupo || F[f].grupo === fc.grupo; });
     var okC = hierBase(ids.map(function (f) { return F[f]; }));
     var processos = unicos(ids.filter(function (f) { return okC(F[f]); }).map(function (f) { return F[f].processo; }));
     if (fil_.processo && processos.indexOf(fil_.processo) < 0) fil_.processo = "";
@@ -382,7 +386,10 @@ window.iniciarPainel = function (D) {
       '<div class="campo"><span class="rot">Frota</span><div class="pills" role="group" aria-label="Tipo de frota">' + [["", "Todas"], ["Leve", "Leve"], ["Pesada", "Pesada"]].map(function (o) {
         return '<button type="button" data-cfrota="' + o[0] + '" aria-pressed="' + (fc.frota === o[0]) + '">' + o[1] + "</button>";
       }).join("") + "</div></div>" +
-      (fc.frota || fil_.processo || hierAtiva() || fil_.tipos || stC.p !== stC.padrao || !todosTurnos() || fil_.horas ? '<button type="button" class="limpar" data-limpar="1">Limpar filtros</button>' : "") +
+      '<label>Grupo de veículos<select id="c-grupo" data-cgrupo="1"><option value="">Todos os grupos</option>' + gruposV.map(function (g) {
+        return '<option value="' + esc(g) + '"' + (fc.grupo === g ? " selected" : "") + ">" + esc(g) + "</option>";
+      }).join("") + "</select></label>" +
+      (fc.frota || fc.grupo || fil_.processo || hierAtiva() || fil_.tipos || stC.p !== stC.padrao || !todosTurnos() || fil_.horas ? '<button type="button" class="limpar" data-limpar="1">Limpar filtros</button>' : "") +
       ativosHtml() +
       '<button type="button" class="bl-copiar" data-foto-aba="comportamento" title="Copia a imagem dos cards, de Ocorrências por turno e de Horas de pico (com os filtros atuais) para colar com Ctrl+V">📋 Copiar imagem</button>' +
       '<p class="ctx">' + num(nVeic, 0) + " " + plural(nVeic, "veículo", "veículos") + " com ocorrência, " + rot(a0) + " a " + rot(a1) + (temBase ? " (comparado com " + rot(b0) + " a " + rot(a0 - 1) + ")" : "") + (turnoTexto() ? ", só " + turnoTexto() + " (clique nos turnos ou nas horas para mudar; o mapa mostra todos)" : "") + (fil_.tipos ? ". Tipos: " + CATS.filter(function (c) { return c.on; }).map(function (c) { return c.nome.toLowerCase(); }).join(", ") + " (clique nos cards para mudar)" : "") + "</p></div>";
@@ -512,7 +519,7 @@ window.iniciarPainel = function (D) {
     if (cm.tipo && !cats.some(function (c) { return c.id === cm.tipo; })) cm.tipo = "";
     // Os pontos do mapa vêm por semana (dias 0–6, 7–13...): entra a semana que toca o período.
     var semOk = function (w) { return w * 7 <= a1 && w * 7 + 6 >= a0; }, aprox = a0 % 7 !== 0 || (a1 + 1) % 7 !== 0;
-    var gOk = M.grupos.map(function (g) { return (!fc.frota || g[0] === fc.frota) && (!fil_.processo || g[1] === fil_.processo) && (!fil_.h || ((!fil_.h.resp || g[2] === fil_.h.resp) && (!fil_.h.ger || g[3] === fil_.h.ger) && (!fil_.h.gest || g[4] === fil_.h.gest) && (!fil_.h.lid || g[5] === fil_.h.lid))); });
+    var gOk = M.grupos.map(function (g) { return (!fc.frota || g[0] === fc.frota) && (!fc.grupo || g[6] === fc.grupo) && (!fil_.processo || g[1] === fil_.processo) && (!fil_.h || ((!fil_.h.resp || g[2] === fil_.h.resp) && (!fil_.h.ger || g[3] === fil_.h.ger) && (!fil_.h.gest || g[4] === fil_.h.gest) && (!fil_.h.lid || g[5] === fil_.h.lid))); });
     var porTipo = {}, tOk = {};
     // Filtro de tipo dos cards também vale no mapa.
     var catOn = function (id) { return !fil_.tipos || !!fil_.tipos[id]; };
@@ -2704,7 +2711,7 @@ window.iniciarPainel = function (D) {
   });
   painel.addEventListener("click", function (e) {
     var l = e.target.closest("[data-limpar]");
-    if (l) { fil_.processo = ""; fil_.responsavel = ""; fil_.turnos = [1, 1, 1]; fil_.horas = null; fil_.tipos = null; if (fil_.comp) fil_.comp.frota = ""; fil_.h = { ger: "", resp: "", gest: "", lid: "" }; fco.dia = -1; fcm.tipo = ""; pm.frotas = []; Object.keys(PER).forEach(function (a) { PER[a].p = PER[a].padrao; PER[a].de = PER[a].ate = ""; }); pm.refit = true; render(); return; }
+    if (l) { fil_.processo = ""; fil_.responsavel = ""; fil_.turnos = [1, 1, 1]; fil_.horas = null; fil_.tipos = null; if (fil_.comp) { fil_.comp.frota = ""; fil_.comp.grupo = ""; } fil_.h = { ger: "", resp: "", gest: "", lid: "" }; fco.dia = -1; fcm.tipo = ""; pm.frotas = []; Object.keys(PER).forEach(function (a) { PER[a].p = PER[a].padrao; PER[a].de = PER[a].ate = ""; }); pm.refit = true; render(); return; }
     var kt = e.target.closest("[data-ktodos]");
     if (kt) { fco.todos = !fco.todos; render(); return; }
     var kd = e.target.closest("[data-kdia]");
@@ -2770,6 +2777,8 @@ window.iniciarPainel = function (D) {
   });
   painel.addEventListener("toggle", function (e) { if (e.target.id === "p-frotas") pm.abertoFrotas = e.target.open; }, true);
   painel.addEventListener("change", function (e) {
+    var cg = e.target.closest("select[data-cgrupo]");
+    if (cg) { (fil_.comp || (fil_.comp = {})).grupo = cg.value; render(); var ng = document.getElementById("c-grupo"); if (ng) ng.focus(); return; }
     var ct = e.target.closest("select[data-ctipo]");
     if (ct) {
       if (ct.value !== "*") {

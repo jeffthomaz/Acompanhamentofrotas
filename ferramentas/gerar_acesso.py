@@ -418,7 +418,8 @@ def compactar_mapa(D):
         v = F.get(f)
         if not v:
             continue
-        g = (v.get("frota"), v.get("processo"), v.get("responsavel", ""), v.get("gerente", ""), v.get("gestor", ""), v.get("lider", ""))
+        # 7º item (10/12/2026): grupo de veículos (Veículos Leves, Caminhão Canavieiro...), para o filtro do Comportamental.
+        g = (v.get("frota"), v.get("processo"), v.get("responsavel", ""), v.get("gerente", ""), v.get("gestor", ""), v.get("lider", ""), v.get("grupo", ""))
         if g not in gi:
             gi[g] = len(grupos); grupos.append(list(g))
         k = (d // 7, t, gi[g], int(round(la / CEL)), int(round(lo / CEL)), li)
