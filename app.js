@@ -136,6 +136,7 @@ window.iniciarPainel = function (D) {
     if (fil_.tipos) Object.keys(fil_.tipos).forEach(function (k) { nv[k] = 1; });
     if (!fil_.tipos) nv[id] = 1; else if (nv[id]) delete nv[id]; else nv[id] = 1;
     fil_.tipos = Object.keys(nv).length && Object.keys(nv).length < CATS.length ? nv : null;
+    fil_.subt = null;
     render();
     var a = document.querySelector('article[data-tipo="' + id + '"]'); if (a) a.focus({ preventScroll: true });
   }
@@ -320,7 +321,9 @@ window.iniciarPainel = function (D) {
     if (subIx.length > 1) hz.sub = subIx.map(function (i) { return { i: i, nome: T[i].nome }; });
     for (k = 0; k < 24; k++) { hz.hr.push(0); hz.hrC.push(CATS.map(function () { return 0; })); }
     // Filtro de tipo (clicando nos cards, desde 17/11/2026): os cards mostram sempre o próprio número; o resto da aba, só os tipos escolhidos.
-    var tOn = T.map(function (t, i) { return ciT[i] >= 0 && (!fil_.tipos || !!fil_.tipos[CATS[ciT[i]].id]); });
+    // Fadiga e bocejo separados na lista de tipo (10/12/2026): fil_.subt = "fadigam" ou "bocejo" deixa só esse subtipo do card.
+    if (fil_.subt && !(fil_.tipos && fil_.tipos.fadiga && Object.keys(fil_.tipos).length === 1)) fil_.subt = null;
+    var tOn = T.map(function (t, i) { return ciT[i] >= 0 && (!fil_.tipos || !!fil_.tipos[CATS[ciT[i]].id]) && (!fil_.subt || CATS[ciT[i]].id !== "fadiga" || t.id === fil_.subt); });
     // Os quadros de turno contam todos os turnos (para dar para clicar neles); o resto da aba, só os turnos escolhidos.
     ev.forEach(function (e) {
       if (!tOn[e[1]]) return;
@@ -353,7 +356,7 @@ window.iniciarPainel = function (D) {
     });
     CATS.forEach(function (c) { c.on = !fil_.tipos || !!fil_.tipos[c.id]; });
     var curF = cur.map(function (v, i) { return tOn[i] ? v : 0; });
-    var total = sum(CATS, function (c) { return c.on ? c.n : 0; }), totalAnt = sum(CATS, function (c) { return c.on ? c.ant : 0; });
+    var total = fil_.subt ? sum(curF, function (v) { return v; }) : sum(CATS, function (c) { return c.on ? c.n : 0; }), totalAnt = sum(CATS, function (c) { return c.on ? c.ant : 0; });
     var nVeic = Object.keys(porFrota).length;
     function dl(cur, ant) { return temBase ? delta(cur, ant) : '<span class="dl neutro">período todo</span>'; }
 
@@ -363,9 +366,12 @@ window.iniciarPainel = function (D) {
       // Tipo de ocorrência (10/12/2026): o mesmo filtro dos cards (fil_.tipos), numa lista; vários tipos escolhidos pelos cards aparecem como "N tipos".
       (function () {
         var sel = fil_.tipos ? Object.keys(fil_.tipos) : [], v = sel.length === 1 ? sel[0] : (sel.length > 1 ? "*" : "");
-        return '<label>Tipo de ocorrência<select id="c-tipo" data-ctipo="1">' + '<option value=""' + (v === "" ? " selected" : "") + ">Todos os tipos</option>" +
+        if (v === "fadiga" && fil_.subt) v = "sub:" + fil_.subt;
+        var op = function (val, nome) { return '<option value="' + val + '"' + (v === val ? " selected" : "") + ">" + esc(nome) + "</option>"; };
+        return '<label>Tipo de ocorrência<select id="c-tipo" data-ctipo="1">' + op("", "Todos os tipos") +
           (v === "*" ? '<option value="*" selected>' + sel.length + " tipos (escolhidos nos cards)</option>" : "") +
-          CATS.map(function (c) { return '<option value="' + c.id + '"' + (v === c.id ? " selected" : "") + ">" + esc(c.nome) + "</option>"; }).join("") + "</select></label>";
+          (v === "fadiga" ? op("fadiga", "Fadiga e bocejo (escolhido no card)") : "") +
+          CATS.map(function (c) { return c.id === "fadiga" ? op("sub:fadigam", "Fadiga") + op("sub:bocejo", "Bocejo") : op(c.id, c.nome); }).join("") + "</select></label>";
       })() +
       perControle("comportamento", stC, diasC, fC) +
       // Frota (Todas/Leve/Pesada) vai para a segunda linha, para as datas caberem na primeira (17/11/2026).
@@ -375,7 +381,7 @@ window.iniciarPainel = function (D) {
       (fc.frota || fil_.processo || hierAtiva() || fil_.tipos || stC.p !== stC.padrao || !todosTurnos() || fil_.horas ? '<button type="button" class="limpar" data-limpar="1">Limpar filtros</button>' : "") +
       ativosHtml() +
       '<button type="button" class="bl-copiar" data-foto-aba="comportamento" title="Copia a imagem dos cards, de Ocorrências por turno e de Horas de pico (com os filtros atuais) para colar com Ctrl+V">📋 Copiar imagem</button>' +
-      '<p class="ctx">' + num(nVeic, 0) + " " + plural(nVeic, "veículo", "veículos") + " com ocorrência, " + rot(a0) + " a " + rot(a1) + (temBase ? " (comparado com " + rot(b0) + " a " + rot(a0 - 1) + ")" : "") + (turnoTexto() ? ", só " + turnoTexto() + " (clique nos turnos ou nas horas para mudar; o mapa mostra todos)" : "") + (fil_.tipos ? ". Tipos: " + CATS.filter(function (c) { return c.on; }).map(function (c) { return c.nome.toLowerCase(); }).join(", ") + " (clique nos cards para mudar)" : "") + "</p></div>";
+      '<p class="ctx">' + num(nVeic, 0) + " " + plural(nVeic, "veículo", "veículos") + " com ocorrência, " + rot(a0) + " a " + rot(a1) + (temBase ? " (comparado com " + rot(b0) + " a " + rot(a0 - 1) + ")" : "") + (turnoTexto() ? ", só " + turnoTexto() + " (clique nos turnos ou nas horas para mudar; o mapa mostra todos)" : "") + (fil_.tipos ? ". Tipos: " + CATS.filter(function (c) { return c.on; }).map(function (c) { return c.id === "fadiga" && fil_.subt ? (fil_.subt === "bocejo" ? "bocejo" : "fadiga") : c.nome.toLowerCase(); }).join(", ") + " (clique nos cards para mudar)" : "") + "</p></div>";
 
     // Top 5 veículos de cada tipo, numa gaveta embaixo de cada card (abre e fecha tudo junto; a escolha fica guardada).
     var abreTop = top5Aberto();
@@ -505,7 +511,7 @@ window.iniciarPainel = function (D) {
     var gOk = M.grupos.map(function (g) { return (!fc.frota || g[0] === fc.frota) && (!fil_.processo || g[1] === fil_.processo) && (!fil_.h || ((!fil_.h.resp || g[2] === fil_.h.resp) && (!fil_.h.ger || g[3] === fil_.h.ger) && (!fil_.h.gest || g[4] === fil_.h.gest) && (!fil_.h.lid || g[5] === fil_.h.lid))); });
     var porTipo = {}, tOk = {};
     // Filtro de tipo dos cards também vale no mapa.
-    var catOn = function (id) { return !fil_.tipos || !!fil_.tipos[id === "fadiga" ? "fadiga" : id]; };
+    var catOn = function (id) { return (!fil_.tipos || !!fil_.tipos[id === "fadiga" ? "fadiga" : id]) && !(id === "fadiga" && fil_.subt === "bocejo"); };
     if (cm.tipo && !catOn(cm.tipo)) cm.tipo = "";
     cats.forEach(function (c) { c.n = 0; c.ix.forEach(function (i) { porTipo[i] = c; if (catOn(c.id) && (!cm.tipo || cm.tipo === c.id)) tOk[i] = 1; }); });
     var cel = {}, loc = {}, total = 0;
@@ -2693,7 +2699,7 @@ window.iniciarPainel = function (D) {
   });
   painel.addEventListener("click", function (e) {
     var l = e.target.closest("[data-limpar]");
-    if (l) { fil_.processo = ""; fil_.responsavel = ""; fil_.turnos = [1, 1, 1]; fil_.horas = null; fil_.tipos = null; if (fil_.comp) fil_.comp.frota = ""; fil_.h = { ger: "", resp: "", gest: "", lid: "" }; fco.dia = -1; fcm.tipo = ""; pm.frotas = []; Object.keys(PER).forEach(function (a) { PER[a].p = PER[a].padrao; PER[a].de = PER[a].ate = ""; }); pm.refit = true; render(); return; }
+    if (l) { fil_.processo = ""; fil_.responsavel = ""; fil_.turnos = [1, 1, 1]; fil_.horas = null; fil_.tipos = null; fil_.subt = null; if (fil_.comp) fil_.comp.frota = ""; fil_.h = { ger: "", resp: "", gest: "", lid: "" }; fco.dia = -1; fcm.tipo = ""; pm.frotas = []; Object.keys(PER).forEach(function (a) { PER[a].p = PER[a].padrao; PER[a].de = PER[a].ate = ""; }); pm.refit = true; render(); return; }
     var kt = e.target.closest("[data-ktodos]");
     if (kt) { fco.todos = !fco.todos; render(); return; }
     var kd = e.target.closest("[data-kdia]");
@@ -2761,7 +2767,11 @@ window.iniciarPainel = function (D) {
   painel.addEventListener("change", function (e) {
     var ct = e.target.closest("select[data-ctipo]");
     if (ct) {
-      if (ct.value !== "*") { var nt = {}; if (ct.value) nt[ct.value] = 1; fil_.tipos = ct.value ? nt : null; }
+      if (ct.value !== "*") {
+        var vt = ct.value, sb = vt.indexOf("sub:") === 0 ? vt.slice(4) : null, nt = {};
+        if (sb) vt = "fadiga";
+        if (vt) nt[vt] = 1; fil_.tipos = vt ? nt : null; fil_.subt = sb;
+      }
       render(); var nc = document.getElementById("c-tipo"); if (nc) nc.focus(); return;
     }
     var ca = e.target.closest("input[data-carregar]");
