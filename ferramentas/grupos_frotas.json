@@ -1,0 +1,6 @@
+{
+  "_": "Grupo de veículos (e, se preciso, tipo de frota Leve/Pesada) informado pelo usuário; vale em todas as abas e corrige o cadastro do relatório. 10/12/2026: 30156 é caminhão de vinhaça (Distribuição de Vinhaça); o Comportamental trazia Caminhão Canavieiro.",
+  "30156": {
+    "grupo": "Caminhão Vinhaça"
+  }
+}

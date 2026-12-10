@@ -219,6 +219,32 @@ def aplicar_processos_informados(D):
         if f in pi: v["processo"] = pi[f]
 
 
+def aplicar_grupos_informados(D):
+    """Grupo de veículos (e tipo de frota) informado pelo usuário (ferramentas/grupos_frotas.json, 10/12/2026): vale em
+    todas as abas que trazem o grupo, corrigindo o cadastro do relatório (ex.: 30156 vinha como Caminhão Canavieiro)."""
+    caminho = os.path.join(os.path.dirname(os.path.abspath(__file__)), "grupos_frotas.json")
+    if not os.path.exists(caminho):
+        return
+    gi = {norm(k): v for k, v in json.load(open(caminho, encoding="utf-8")).items() if not k.startswith("_")}
+    if not gi:
+        return
+    def ap(f, v):
+        x = gi.get(f)
+        if not x or not isinstance(v, dict):
+            return
+        if x.get("grupo") and "grupo" in v:
+            v["grupo"] = x["grupo"].upper() if v["grupo"] and v["grupo"] == v["grupo"].upper() else x["grupo"]
+        if x.get("frota") and "frota" in v:
+            v["frota"] = x["frota"]
+    for sec, k in (("comportamento", "frotas"), ("permanencia", "veiculos"), ("conectividade", "frotas"), ("paradoLigado", "veiculos")):
+        for f, v in D.get(sec, {}).get(k, {}).items():
+            ap(f, v)
+    for v in D.get("motorOcioso", {}).get("veiculos", []):
+        ap(v.get("id"), v)
+    for x in D.get("cameras", {}).get("lista", []):
+        ap(x.get("f"), x)
+
+
 def responsaveis_por_processo():
     caminho = os.path.join(os.path.dirname(os.path.abspath(__file__)), "responsaveis_processo.json")
     if not os.path.exists(caminho):
@@ -600,6 +626,7 @@ def preparar(fonte):
     unificar_processos(D)
     aplicar_de_para(D)
     aplicar_processos_informados(D)
+    aplicar_grupos_informados(D)
     feitos = completar_processos(D)
     aplicar_responsaveis(D)
     aplicar_hierarquia(D)
