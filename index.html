@@ -9,7 +9,7 @@
 :root{
   --bg:#EDF0EA;--ink:#16251E;--muted:#5A6A61;--line:#CBD3CB;--soft:#E2E7E0;
   --folha:#3E9B34;--maq:#E9A800;--maq-ink:#16251E;
-  --card:#FFFFFF;--c-total:#16251E;--c-vel:#0F4A2A;--c-celular:#3E9B34;--c-cinto:#8CC63F;--c-distracao:#E9A800;--c-cigarro:#5E9C8A;--c-faixa:#9AA9A0;--c-outros:#8C6D46;--v1:#E9A800;--v2:#E2701B;--v3:#C23B2B;
+  --card:#FFFFFF;--c-total:#16251E;--c-vel:#0F4A2A;--c-celular:#3E9B34;--c-cinto:#8CC63F;--c-distracao:#E9A800;--c-cigarro:#5E9C8A;--c-bocejo:#7B6BB0;--c-faixa:#9AA9A0;--c-outros:#8C6D46;--v1:#E9A800;--v2:#E2701B;--v3:#C23B2B;
   --s1:#0F4A2A;--s2:#E9A800;--s3:#5E9C8A;--s4:#AEBBB2;--on3:#16251E;--on4:#16251E;
   --bom:#2C7A4B;--atencao:#8F6200;--critico:#C23B2B;
   --bom-bg:#D9ECDF;--atencao-bg:#F6E7B8;--critico-bg:#F6D9D4;
@@ -19,13 +19,13 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0F1914;--ink:#E6EEE8;--muted:#9BAAA1;--line:#2A3A32;--soft:#1A2820;
   --folha:#6FBF99;--maq:#F2B90F;--maq-ink:#16251E;
-  --card:#16241C;--c-total:#E6EEE8;--c-vel:#2F8F5B;--c-celular:#5FC24F;--c-cinto:#A9D95C;--c-distracao:#F2B90F;--c-cigarro:#7CC2AE;--c-faixa:#8D9C93;--c-outros:#C9A47C;--v1:#F2B90F;--v2:#F08C3C;--v3:#F2807A;--s1:#6FBF99;--s2:#F2B90F;--s3:#3F8A78;--s4:#55655C;--on3:#FFFFFF;--on4:#FFFFFF;
+  --card:#16241C;--c-total:#E6EEE8;--c-vel:#2F8F5B;--c-celular:#5FC24F;--c-cinto:#A9D95C;--c-distracao:#F2B90F;--c-cigarro:#7CC2AE;--c-bocejo:#A99CDD;--c-faixa:#8D9C93;--c-outros:#C9A47C;--v1:#F2B90F;--v2:#F08C3C;--v3:#F2807A;--s1:#6FBF99;--s2:#F2B90F;--s3:#3F8A78;--s4:#55655C;--on3:#FFFFFF;--on4:#FFFFFF;
   --bom:#6FD09A;--atencao:#F2C24D;--critico:#F2807A;
   --bom-bg:#173325;--atencao-bg:#3A2F10;--critico-bg:#3B1E1B;color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0F1914;--ink:#E6EEE8;--muted:#9BAAA1;--line:#2A3A32;--soft:#1A2820;
   --folha:#6FBF99;--maq:#F2B90F;--maq-ink:#16251E;
-  --card:#16241C;--c-total:#E6EEE8;--c-vel:#2F8F5B;--c-celular:#5FC24F;--c-cinto:#A9D95C;--c-distracao:#F2B90F;--c-cigarro:#7CC2AE;--c-faixa:#8D9C93;--c-outros:#C9A47C;--v1:#F2B90F;--v2:#F08C3C;--v3:#F2807A;--s1:#6FBF99;--s2:#F2B90F;--s3:#3F8A78;--s4:#55655C;--on3:#FFFFFF;--on4:#FFFFFF;
+  --card:#16241C;--c-total:#E6EEE8;--c-vel:#2F8F5B;--c-celular:#5FC24F;--c-cinto:#A9D95C;--c-distracao:#F2B90F;--c-cigarro:#7CC2AE;--c-bocejo:#A99CDD;--c-faixa:#8D9C93;--c-outros:#C9A47C;--v1:#F2B90F;--v2:#F08C3C;--v3:#F2807A;--s1:#6FBF99;--s2:#F2B90F;--s3:#3F8A78;--s4:#55655C;--on3:#FFFFFF;--on4:#FFFFFF;
   --bom:#6FD09A;--atencao:#F2C24D;--critico:#F2807A;
   --bom-bg:#173325;--atencao-bg:#3A2F10;--critico-bg:#3B1E1B;color-scheme:dark}
 *{box-sizing:border-box}
@@ -38,7 +38,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--text);font
 .logo{display:block;height:92px;width:auto}
 .band h1{color:#fff}
 .band .per{color:#BFD3C6;margin:.5rem 0 0}
-.wrap{max-width:1400px;margin:0 auto;display:grid;gap:1.75rem;padding-top:1.75rem}
+.wrap{max-width:1600px;margin:0 auto;display:grid;gap:1.75rem;padding-top:1.75rem}
 .foot{max-width:1400px;margin:2.5rem auto 0;padding:1.2rem 0 .4rem;border-top:1px solid var(--line);text-align:center;font-size:.8rem;letter-spacing:.02em;color:var(--muted);opacity:.75}.bl-marca-agua{margin:2rem 0 0;padding-top:.9rem;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);text-align:center;font-size:.78rem;letter-spacing:.03em;color:var(--muted);opacity:.7}
 .foot a{color:inherit}
 .wrap>*{min-width:0}
@@ -124,7 +124,7 @@ select:focus-visible{outline:3px solid var(--maq);outline-offset:2px}
 .ktop .pr{display:block;color:var(--muted);font-size:.72rem;overflow-wrap:anywhere}
 .ktop .bb{height:.3rem;background:color-mix(in srgb,var(--cc) 15%,transparent);border-radius:999px;margin-top:.2rem;overflow:hidden}.ktop .bb i{display:block;height:100%;background:var(--cc);border-radius:999px}
 .ktop .vz{font-size:.78rem;color:var(--muted);text-align:center;margin:.4rem 0}
-@media (min-width:1000px){.kpis{grid-template-columns:repeat(7,minmax(0,1fr))}.kpis{gap:.55rem}.kpi{padding-inline:.5rem}.ktop{margin-inline:-.5rem}.kpi .ic{width:1.45rem;height:1.45rem}.kh{gap:.35rem}.kl{font-size:.74rem;letter-spacing:-.01em}.kv{font-size:clamp(1.5rem,2.1vw,2rem)}}
+@media (min-width:1000px){.kpis{grid-template-columns:repeat(7,minmax(0,1fr))}.kpis.kpis8{grid-template-columns:repeat(8,minmax(0,1fr))}.kpis{gap:.55rem}.kpi{padding-inline:.5rem}.ktop{margin-inline:-.5rem}.kpi .ic{width:1.45rem;height:1.45rem}.kh{gap:.35rem}.kl{font-size:.74rem;letter-spacing:-.01em}.kv{font-size:clamp(1.5rem,2.1vw,2rem)}}
 .kl{min-width:0}
 .kh{display:flex;align-items:center;gap:.5rem;justify-self:stretch;text-align:left;min-height:2.9rem;margin-bottom:.2rem}
 .kpi .ic{width:2.1rem;height:2.1rem;flex:none;color:var(--cc);stroke-width:1.6}
@@ -133,7 +133,7 @@ select:focus-visible{outline:3px solid var(--maq);outline-offset:2px}
 .dl{font-size:.9rem;font-weight:700;font-variant-numeric:tabular-nums}.dl.bom{color:var(--bom)}.dl.ruim{color:var(--critico)}.dl.neutro{color:var(--muted)}
 .ks{font-size:.72rem;color:var(--muted)}
 .kp{display:block;white-space:nowrap;font-size:.74rem;color:var(--muted);margin:-.1rem 0 .1rem;max-width:100%;overflow:hidden;text-overflow:ellipsis}.kp b{color:var(--ink);font-variant-numeric:tabular-nums}.kp i{font-style:normal;opacity:.6}
-.c-total{--cc:var(--c-total)}.c-vel{--cc:var(--c-vel)}.c-celular{--cc:var(--c-celular)}.c-cinto{--cc:var(--c-cinto)}.c-distracao{--cc:var(--c-distracao)}.c-cigarro{--cc:var(--c-outros)}.c-faixa{--cc:var(--c-faixa)}.c-fadiga{--cc:var(--c-cigarro)}.c-camera{--cc:var(--c-faixa)}.c-outros{--cc:var(--c-outros)}
+.c-total{--cc:var(--c-total)}.c-vel{--cc:var(--c-vel)}.c-celular{--cc:var(--c-celular)}.c-cinto{--cc:var(--c-cinto)}.c-distracao{--cc:var(--c-distracao)}.c-cigarro{--cc:var(--c-outros)}.c-faixa{--cc:var(--c-faixa)}.c-fadiga{--cc:var(--c-cigarro)}.c-bocejo{--cc:var(--c-bocejo)}.c-camera{--cc:var(--c-faixa)}.c-outros{--cc:var(--c-outros)}
 .g3{display:grid;gap:1rem}
 .g-a{grid-template-columns:minmax(0,1.55fr) minmax(0,1.1fr) minmax(0,1fr)}
 .g-a2{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}.evo-larga{margin-bottom:1rem}.evo-larga .chart.big{max-height:340px;width:100%}.g-a2 svg.chart{max-height:300px;width:100%}.g-a2>.card:first-child .rosca-wrap,.g-a2>.card:first-child{align-self:start}
@@ -148,7 +148,7 @@ select:focus-visible{outline:3px solid var(--maq);outline-offset:2px}
 rect.seg.c-total{fill:var(--folha)}
 .grade{stroke:var(--line);stroke-width:1}
 .seg{stroke:var(--card);stroke-width:1;transform-box:fill-box;transform-origin:bottom;animation:up .7s cubic-bezier(.2,.8,.2,1) backwards}
-rect.seg.c-vel{fill:var(--c-vel)}rect.seg.c-celular{fill:var(--c-celular)}rect.seg.c-cinto{fill:var(--c-cinto)}rect.seg.c-distracao{fill:var(--c-distracao)}rect.seg.c-cigarro{fill:var(--c-outros)}rect.seg.c-faixa{fill:var(--c-faixa)}rect.seg.c-con{fill:var(--folha)}rect.seg.c-off{fill:var(--critico)}rect.seg.c-man{fill:var(--s3)}rect.seg.c-par{fill:var(--maq)}rect.seg.c-fadiga{fill:var(--c-cigarro)}rect.seg.c-camera{fill:var(--c-faixa)}rect.seg.c-outros{fill:var(--c-outros)}
+rect.seg.c-vel{fill:var(--c-vel)}rect.seg.c-celular{fill:var(--c-celular)}rect.seg.c-cinto{fill:var(--c-cinto)}rect.seg.c-distracao{fill:var(--c-distracao)}rect.seg.c-cigarro{fill:var(--c-outros)}rect.seg.c-faixa{fill:var(--c-faixa)}rect.seg.c-con{fill:var(--folha)}rect.seg.c-off{fill:var(--critico)}rect.seg.c-man{fill:var(--s3)}rect.seg.c-par{fill:var(--maq)}rect.seg.c-fadiga{fill:var(--c-cigarro)}rect.seg.c-bocejo{fill:var(--c-bocejo)}rect.seg.c-camera{fill:var(--c-faixa)}rect.seg.c-outros{fill:var(--c-outros)}
 .legend i{background:var(--cc)}
 .rosca-w{display:grid;gap:1rem;justify-items:center}
 .rosca{width:min(100%,13rem);height:auto}
@@ -562,7 +562,7 @@ rect.seg.c-vel{fill:var(--c-vel)}rect.seg.c-celular{fill:var(--c-celular)}rect.s
 .ap-tipo{border:1px solid var(--line);border-top:6px solid var(--cc,var(--ink));border-radius:12px;padding:.9rem 1rem;display:grid;gap:.15rem}
 .ap-tipo svg{width:1.6rem;height:1.6rem;color:var(--cc)}.ap-tipo b{font-size:.92rem}.ap-tipo strong{font-family:var(--display);font-size:1.9rem;line-height:1.1}
 .ap-tipo span{color:var(--muted);font-size:.85rem}.ap-tipo em{font-style:normal;font-size:.85rem;font-weight:600}.ap-tipo em.bom{color:var(--folha)}.ap-tipo em.ruim{color:var(--v3)}
-.ap-tipo.c-vel{--cc:var(--c-vel)}.ap-tipo.c-celular{--cc:var(--c-celular)}.ap-tipo.c-cinto{--cc:var(--c-cinto)}.ap-tipo.c-cigarro{--cc:var(--c-outros)}.ap-tipo.c-distracao{--cc:var(--c-distracao)}.ap-tipo.c-fadiga{--cc:var(--c-cigarro)}.ap-tipo.c-faixa{--cc:var(--c-faixa)}
+.ap-tipo.c-vel{--cc:var(--c-vel)}.ap-tipo.c-celular{--cc:var(--c-celular)}.ap-tipo.c-cinto{--cc:var(--c-cinto)}.ap-tipo.c-cigarro{--cc:var(--c-outros)}.ap-tipo.c-distracao{--cc:var(--c-distracao)}.ap-tipo.c-fadiga{--cc:var(--c-cigarro)}.c-bocejo{--cc:var(--c-bocejo)}.ap-tipo.c-faixa{--cc:var(--c-faixa)}
 .ap-mapa-w{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:1.25rem;align-items:stretch}
 .ap-mapa{height:520px;border-radius:14px;overflow:hidden}
 .ap-locs{list-style:none;margin:0;padding:0;display:grid;gap:.6rem;align-content:start}
@@ -721,7 +721,7 @@ rect.seg.c-vel{fill:var(--c-vel)}rect.seg.c-celular{fill:var(--c-celular)}rect.s
 </style>
 </head><body>
 <div id="captura"><header class="band"><div class="band-in gut">
-  <img class="logo" src="logo-branco.png?v=202612100752" alt="Bioenergética Aroeira" width="67" height="92">
+  <img class="logo" src="logo-branco.png?v=202612100759" alt="Bioenergética Aroeira" width="67" height="92">
   <div><h1>MONITORAMENTO COMPORTAMENTAL</h1><p class="per" id="periodo"></p></div>
   <div class="quem" id="quem" hidden><span><b id="quem-nome"></b><small id="quem-escopo"></small></span><button type="button" id="atualizar" hidden>Atualizar dados</button><button type="button" id="sair">Sair</button></div>
   <p class="atu-ult" id="atualizado" hidden></p>
@@ -755,10 +755,10 @@ rect.seg.c-vel{fill:var(--c-vel)}rect.seg.c-celular{fill:var(--c-celular)}rect.s
 </div><!-- /captura -->
 <footer class="foot gut"><span class="marca-dagua">© 2026 Bioenergética Aroeira S/A · Tupaciguara/MG</span> · <a href="https://www.bioaroeira.com.br" target="_blank" rel="noopener">www.bioaroeira.com.br</a> · Desenvolvido por <a href="https://www.linkedin.com/in/jefferson-thomaz-6b3820321/" target="_blank" rel="noopener">linkedin.com/in/jefferson-thomaz-6b3820321</a></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
-<script src="acesso.js?v=202612100752"></script>
-<script src="app.js?v=202612100752"></script>
-<script src="html-to-image.min.js?v=202612100752"></script>
-<script src="jszip.min.js?v=202612100752"></script>
-<script src="painel-atualizar.js?v=202612100752"></script>
-<script src="login.js?v=202612100752"></script>
+<script src="acesso.js?v=202612100759"></script>
+<script src="app.js?v=202612100759"></script>
+<script src="html-to-image.min.js?v=202612100759"></script>
+<script src="jszip.min.js?v=202612100759"></script>
+<script src="painel-atualizar.js?v=202612100759"></script>
+<script src="login.js?v=202612100759"></script>
 </body></html>
