@@ -1,9 +1,13 @@
 {
-  "_": "Grupo de veículos (e, se preciso, tipo de frota Leve/Pesada) informado pelo usuário; vale em todas as abas e corrige o cadastro do relatório. 10/12/2026: 30156 é caminhão de vinhaça (Distribuição de Vinhaça); o Comportamental trazia Caminhão Canavieiro. 30159 é Caminhão Prancha (a Conectividade trazia Caminhão Canavieiro).",
+  "_": "Grupo de veículos (e, se preciso, tipo de frota Leve/Pesada) informado pelo usuário; vale em todas as abas e corrige o cadastro do relatório. 10/12/2026: 30156 é caminhão de vinhaça (Distribuição de Vinhaça); o Comportamental trazia Caminhão Canavieiro. 30159 é Caminhão Prancha (a Conectividade trazia Caminhão Canavieiro). 30157 é Caminhão Vinhaça, frota Pesada (o Comportamental trazia Veículos Leves).",
   "30156": {
     "grupo": "Caminhão Vinhaça"
   },
   "30159": {
     "grupo": "Caminhão Prancha"
+  },
+  "30157": {
+    "grupo": "Caminhão Vinhaça",
+    "frota": "Pesada"
   }
 }
