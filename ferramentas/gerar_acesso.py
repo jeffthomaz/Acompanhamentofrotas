@@ -484,6 +484,16 @@ def aplicar_hierarquia(D):
             gr = gpc.get(v.get("responsavel") or "")
             if gr:
                 H.setdefault(norm(f), {})["gerente"] = gr
+    # Gerente pelo processo (11/12/2026): Manutenção Automotiva = Otto; Transporte e CTT (Colheita) = Fábio Pozzi;
+    # Facilities = Danilo; Tratos, Pulverizadores, Experimentação e Vinhaça = Marcos Rodrigues. Vale para toda frota do processo.
+    gpp = {norm(k).upper(): v for k, v in json.load(open(caminho, encoding="utf-8")).get("gerente_por_processo", {}).items() if not k.startswith("_")}
+    if gpp:
+        for f, v in regs_t:
+            gr = gpp.get(norm(v.get("processo") or "").upper())
+            if gr:
+                H.setdefault(norm(f), {})["gerente"] = gr
+                if v in D.get("conectividade", {}).get("frotas", {}).values():
+                    v["gerente"] = gr
     for f, v in D.get("comportamento", {}).get("frotas", {}).items():
         h = H.get(norm(f)) or H.get(str(f)) or {}
         for k in ("gerente", "gestor", "lider"):

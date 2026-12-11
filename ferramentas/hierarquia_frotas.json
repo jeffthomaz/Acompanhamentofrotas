@@ -944,5 +944,16 @@
  },
  "gerente_por_coordenador": {
   "Ednaldo": "Fábio Pozzi"
+ },
+ "gerente_por_processo": {
+  "_": "11/12/2026: o gerente vem do processo da frota, automaticamente (passa na frente do gerente informado por frota).",
+  "MANUTENÇÃO AUTOMOTIVA": "Otto",
+  "TRANSPORTE": "Fábio Pozzi",
+  "COLHEITA": "Fábio Pozzi",
+  "FACILITIES": "Danilo",
+  "TRATOS CULTURAIS": "Marcos Rodrigues",
+  "PULVERIZADORES": "Marcos Rodrigues",
+  "EXPERIMENTAÇÃO": "Marcos Rodrigues",
+  "DISTRIBUIÇÃO DE VINHAÇA": "Marcos Rodrigues"
  }
 }
